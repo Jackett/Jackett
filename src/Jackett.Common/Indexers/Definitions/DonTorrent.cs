@@ -412,7 +412,14 @@ namespace Jackett.Common.Indexers.Definitions
 
             }
 
-            var info = doc.QuerySelectorAll("div.descargar > div.card > div.card-body")[0];
+            // descendant combinator: the site now wraps the card in div.ficha-principal
+            var info = doc.QuerySelector("div.descargar div.card > div.card-body");
+            if (info == null)
+            {
+                // skip this release instead of aborting the whole search
+                logger.Warn($"{Name}: unable to parse details page {link}");
+                return;
+            }
 
             var downloadBtn = info.QuerySelector("a.protected-download") ?? info.QuerySelector("div.text-center a");
 
@@ -456,7 +463,7 @@ namespace Jackett.Common.Indexers.Definitions
             var searchResultParser = new HtmlParser();
             using var doc = await searchResultParser.ParseDocumentAsync(result.ContentString);
 
-            var data = doc.QuerySelectorAll("div.descargar > div.card > div.card-body > div.d-inline-block > table.table > tbody > tr");
+            var data = doc.QuerySelectorAll("div.descargar div.card > div.card-body > div.d-inline-block > table.table > tbody > tr");
 
             foreach (var row in data)
             {
