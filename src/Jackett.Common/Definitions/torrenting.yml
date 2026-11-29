@@ -103,7 +103,7 @@ search:
     free: "{{ if .Config.freeleech }}on{{ else }}{{ end }}"
 
   rows:
-    selector: table.t1 > tbody > tr
+    selector: table.t1 > tbody > tr:has(a[href^="/t/"])
 
   fields:
     # category layout may differ per user
