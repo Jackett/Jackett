@@ -40,6 +40,7 @@ caps:
 
 search:
   paths:
+    # https://www.shanaproject.com/search/?title=Kanata+Kara&subber=
     - path: search/
   inputs:
     title: "{{ .Keywords }}"
@@ -52,27 +53,27 @@ search:
       args: ["(?i)(?:\\s?[SE]?\\d{1,4}){1,2}$", ""]
 
   rows:
-    selector: div.grid_12 > div[id^="rel"]
+    selector: div.release_block:not(div.release_head)
 
   fields:
     category:
       text: Anime
     title:
-      selector: div.release_leftover > div.release_text_contents
+      selector: div.release_original_text
       filters:
         - name: re_replace
           args: ["^(\\[.*\\]) (.*)", "$2 $1"]
         - name: re_replace
           args: ["(?i)(.mkv)", ""]
     details:
-      selector: a
+      selector: a[href^="/series/"]
       attribute: href
     download:
-      selector: a[href^="/download/"]
+      selector: a.release_download
       attribute: href
     date_full:
       # Dec. 8, 2022, 6:25 a.m.
-      selector: div.release_20:contains(".m."):contains(":")
+      selector: div.release_20 dd:contains(".m."):contains(":")
       optional: true
       filters:
         - name: replace
@@ -93,7 +94,7 @@ search:
           args: "MMM d, yyyy, h:mm tt zzz"
     date_abbr:
       # May 8, 2022, 6 a.m.
-      selector: div.release_20:contains(".m."):not(:contains(":"))
+      selector: div.release_20 dd:contains(".m."):not(:contains(":"))
       optional: true
       filters:
         - name: replace
@@ -114,7 +115,7 @@ search:
           args: "MMM d, yyyy, h tt zzz"
     date_noon:
       # Sept. 30, 2022, noon
-      selector: div.release_20:contains(", noon")
+      selector: div.release_20 dd:contains(", noon")
       optional: true
       filters:
         - name: replace
