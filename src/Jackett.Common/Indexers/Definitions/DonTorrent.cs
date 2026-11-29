@@ -272,8 +272,24 @@ namespace Jackett.Common.Indexers.Definitions
 
                     var result = await RequestWithCookiesAsync(url: SiteLink + "buscar", method: RequestType.POST, referer: SiteLink, data: formData);
 
+                    // the site answers 503 ("estamos saturados") when searches come too fast: wait and retry once
+                    if (result.Status == HttpStatusCode.ServiceUnavailable)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(3));
+                        result = await RequestWithCookiesAsync(url: SiteLink + "buscar", method: RequestType.POST, referer: SiteLink, data: formData);
+                    }
+
                     if (result.Status != HttpStatusCode.OK)
+                    {
+                        // keep the releases already parsed from the previous pages
+                        if (page > 1)
+                        {
+                            logger.Warn($"{Name}: search page {page} returned {result.Status}, returning partial results");
+                            break;
+                        }
+
                         throw new ExceptionWithConfigData(result.ContentString, configData);
+                    }
 
                     try
                     {
