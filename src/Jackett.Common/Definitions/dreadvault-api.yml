@@ -58,7 +58,7 @@ settings:
   - name: info_activity
     type: info
     label: Account Activity
-    default: "All new members must generate some activity within the first 90 days of joining. Activity includes uploading, downloading, or cross-seeding. Members failing to meet these requirements may be automatically disabled."
+    default: "Accounts that have not logged in for more than 90 days will be automatically disabled. Accounts that are actively seeding are not affected."
 
 login:
   path: api/torrents
