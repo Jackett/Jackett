@@ -816,6 +816,7 @@ namespace Jackett.Updater
                 "Definitions/thehorrorcharnel.yml",
                 "Definitions/theleachzone.yml", // switch to *-API #11185
                 "Definitions/themoviecave.yml",
+                "Definitions/thenewheaven.yml",
                 "Definitions/thepiratedship.yml",
                 "Definitions/theparadiese.yml",
                 "Definitions/therebels-api.yml",
