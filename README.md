@@ -601,6 +601,7 @@ Prior versions of Jackett are no longer supported.
  * Spirit of Revolution [![(invite needed)][inviteneeded]](#)
  * SportsCora
  * SportsCult
+ * SportsHD
  * SpringSunday (SSD) [![(invite needed)][inviteneeded]](#)
  * Stellarwinds
  * Superbits (SBS)
