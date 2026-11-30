@@ -152,7 +152,6 @@ Prior versions of Jackett are no longer supported.
  * TheRARBG
  * Tokyo Tosho
  * Torrent Downloads
- * Torrent[CORE]
  * torrent.by
  * torrent-pirat
  * Torrent9
