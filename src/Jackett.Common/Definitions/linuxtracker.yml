@@ -256,6 +256,7 @@ caps:
     - {id: 2107, cat: PC/ISO, desc: "Porteus Kiosk"}
     - {id: 2209, cat: PC/ISO, desc: "PrimTux"}
     - {id: 2247, cat: PC/ISO, desc: "Project Trident"}
+    - {id: 59, cat: PC/ISO, desc: "Proton OS"}
     - {id: 1230, cat: PC/ISO, desc: "Proxmox"}
     - {id: 452, cat: PC/ISO, desc: "Puppy"}
     - {id: 2221, cat: PC/ISO, desc: "PureOS"}
