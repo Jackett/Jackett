@@ -91,6 +91,7 @@ namespace Jackett.Common.Indexers.Definitions
             caps.Categories.AddCategoryMapping("Pokemon Mini", TorznabCatType.ConsoleOther, "Pokemon Mini");
             caps.Categories.AddCategoryMapping("SNES", TorznabCatType.ConsoleOther, "SNES");
             caps.Categories.AddCategoryMapping("Switch", TorznabCatType.ConsoleOther, "Switch");
+            caps.Categories.AddCategoryMapping("Switch 2", TorznabCatType.ConsoleOther, "Switch 2");
             caps.Categories.AddCategoryMapping("Virtual Boy", TorznabCatType.ConsoleOther, "Virtual Boy");
             caps.Categories.AddCategoryMapping("Wii", TorznabCatType.ConsoleWii, "Wii");
             caps.Categories.AddCategoryMapping("Wii U", TorznabCatType.ConsoleWiiU, "Wii U");
