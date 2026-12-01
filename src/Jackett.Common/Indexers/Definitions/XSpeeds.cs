@@ -343,7 +343,8 @@ namespace Jackett.Common.Indexers.Definitions
                     var cover = row.QuerySelector("td:nth-of-type(2) > div > img[src]")?.GetAttribute("src")?.Trim();
                     release.Poster = !string.IsNullOrEmpty(cover) && cover.StartsWith("http") ? new Uri(cover) : null;
 
-                    release.MinimumRatio = 0.8;
+                    release.MinimumRatio = 1.0;
+                    release.MinimumSeedTime = 259200;
 
                     releases.Add(release);
                 }
