@@ -9,9 +9,8 @@ followredirect: true
 requestDelay: 2
 # to fetch current domain use https://tzip.top/
 links:
-  - https://torrenttip254.top/
+  - https://torrenttip255.top/
 legacylinks:
-  - https://torrenttip239.top/
   - https://torrenttip240.top/
   - https://torrenttip241.top/
   - https://torrenttip242.top/
@@ -26,6 +25,7 @@ legacylinks:
   - https://torrenttip251.top/
   - https://torrenttip252.top/
   - https://torrenttip253.top/
+  - https://torrenttip254.top/
 
 caps:
   categorymappings:
