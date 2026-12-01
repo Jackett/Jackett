@@ -14,7 +14,6 @@ legacylinks:
 
 caps:
   categorymappings:
-    - {id: 42, cat: XXX, desc: "Adultos / Estúdios"}
     - {id: 4, cat: Movies, desc: "Filmes e Séries / Filmes"}
     - {id: 68, cat: Other, desc: "Modelos 3D / Impressão 3D"}
     - {id: 58, cat: Books/EBook, desc: "Livros e HQs / Livros"}
@@ -23,7 +22,6 @@ caps:
     - {id: 24, cat: PC, desc: "Aplicativos / Windows"}
     - {id: 54, cat: Books/Technical, desc: "Cursos / Apostilas"}
     - {id: 69, cat: Other, desc: "Modelos 3D / CAD e modelagem"}
-    - {id: 18, cat: XXX, desc: "Adultos / Criadores"}
     - {id: 20, cat: Books/Comics, desc: "Livros e HQs / HQs"}
     - {id: 7, cat: PC/Games, desc: "Jogos"}
     - {id: 36, cat: PC/Mac, desc: "Jogos / Mac"}
@@ -31,7 +29,6 @@ caps:
     - {id: 3, cat: TV, desc: "Filmes e Séries / Séries"}
     - {id: 49, cat: PC/Mobile-Android, desc: "Jogos / Android"}
     - {id: 6, cat: PC, desc: "Aplicativos"}
-    - {id: 10, cat: XXX/ImageSet, desc: "Adultos / Fotos"}
     - {id: 27, cat: PC, desc: "Aplicativos / Linux"}
     - {id: 62, cat: Books/Mags, desc: "Livros e HQs / Revistas"}
     - {id: 26, cat: PC/Mobile-Android, desc: "Aplicativos / Android"}
@@ -70,6 +67,12 @@ caps:
     - {id: 86, cat: Console/Other, desc: "Jogos / Atari"}
     - {id: 87, cat: Console/Other, desc: "Jogos / Vários sistemas"}
     - {id: anime, cat: TV/Anime, desc: "Séries / Anime"}
+    - {id: photos, cat: XXX/ImageSet, desc: "Adultos / Fotos"}
+    - {id: straight, cat: XXX, desc: "Adultos / Hétero"}
+    - {id: gay, cat: XXX, desc: "Adultos / Gay"}
+    - {id: lesbian, cat: XXX, desc: "Adultos / Lésbico"}
+    - {id: trans, cat: XXX, desc: "Adultos / Trans"}
+    - {id: hentai, cat: XXX, desc: "Adultos / Hentai"}
 
   modes:
     search: [q]
