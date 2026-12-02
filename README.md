@@ -520,7 +520,6 @@ Prior versions of Jackett are no longer supported.
  * Peeratiko
  * PeerGarden
  * Peers.FM
- * Periodical [![(invite needed)][inviteneeded]](#)
  * Phoenix Project
  * PhoenixPT (凤凰PT)
  * PixelCove (Ultimate Gamer)
