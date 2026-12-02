@@ -211,7 +211,7 @@ namespace Jackett.Common.Indexers.Definitions
                 foreach (var row in rows)
                 {
                     var rowTitle = row.TextContent.Trim();
-                    var rowDetailsLink = string.Format("{0}{1}", SiteLink, row.GetAttribute("href"));
+                    var rowDetailsLink = $"{SiteLink}{row.GetAttribute("href")}";
                     var rowPublishDate = "";
                     var rowQuality = "";
 
@@ -226,7 +226,7 @@ namespace Jackett.Common.Indexers.Definitions
                     }
 
                     // we add parsed items to rowDetailsLink to avoid duplicates in the newest torrents list results
-                    if (!parsedDetailsLink.Contains(rowDetailsLink) && rowTitle != null)
+                    if (!parsedDetailsLink.Contains(rowDetailsLink) && rowTitle.IsNotNullOrWhiteSpace())
                     {
                         var cat = GetCategoryFromURL(rowDetailsLink);
 
@@ -253,10 +253,10 @@ namespace Jackett.Common.Indexers.Definitions
             var url = SiteLink + SearchUrl;
 
             // Search results
-            int page = 1;
-            int totalResults = -1;
-            int processedResults = 0;
-            bool endOfSearch = false;
+            var page = 1;
+            var totalResults = -1;
+            var processedResults = 0;
+            var endOfSearch = false;
 
             if (searchTerm.Length >= 2)
             {
@@ -315,7 +315,9 @@ namespace Jackett.Common.Indexers.Definitions
                                 var leadBTagElements = doc.QuerySelectorAll("div.seccion#buscador > div.card > div.card-body > p.lead > b");
 
                                 if (leadBTagElements.Length < 2 || !int.TryParse(leadBTagElements[1].TextContent, out totalResults) || totalResults <= 0)
+                                {
                                     endOfSearch = true;
+                                }
                             }
 
                             if (!endOfSearch)
@@ -372,7 +374,9 @@ namespace Jackett.Common.Indexers.Definitions
             // Remove trailing dot if there's one.
             title = title.Trim();
             if (title.EndsWith("."))
+            {
                 title = title.Remove(title.Length - 1).Trim();
+            }
 
             //There's no public publishDate
             //var publishDate = TryToParseDate(publishStr, DateTime.Now);
@@ -399,11 +403,9 @@ namespace Jackett.Common.Indexers.Definitions
         private async Task ParseMovieReleaseAsync(ICollection<ReleaseInfo> releases, string link, TorznabQuery query, string title, string quality, string category)
         {
             var cleanReleaseTitle = CleanReleaseTitle(title);
-            var tags = ProcessTags(title);
+            var tags = ProcessTags(title, quality);
             var lang = ".SPANISH";
             var downloadLink = link;
-            var size = 0L;
-
             var result = await RequestWithCookiesAsync(link);
 
             if (result.Status != HttpStatusCode.OK)
@@ -445,20 +447,17 @@ namespace Jackett.Common.Indexers.Definitions
                 var tabla = downloadBtn.GetAttribute("data-tabla");
 
                 if (!string.IsNullOrEmpty(contentIdStr) && !string.IsNullOrEmpty(tabla) && int.TryParse(contentIdStr, out var contentId))
+                {
                     downloadLink = link + '/' + tabla + '/' + contentIdStr;
+                }
             }
 
             var moreinfo = info.QuerySelectorAll("div.text-center > div.d-inline-block");
 
             // guess size
-            if (moreinfo.Length == 2)
-            {
-                size = ParseUtil.GetBytes(moreinfo[1].QuerySelector("p").TextContent);
-            }
-            else
-            {
-                size = GuessSize(quality, category);
-            }
+            var size = moreinfo.Length == 2
+                ? ParseUtil.GetBytes(moreinfo[1].QuerySelector("p")?.TextContent ?? string.Empty)
+                : GuessSize(quality, category);
 
             var release = GenerateRelease(cleanReleaseTitle + year + '.' + quality + tags + lang, link, downloadLink, category, DateTime.Now, size);
 
@@ -468,13 +467,15 @@ namespace Jackett.Common.Indexers.Definitions
         private async Task ParseSeriesReleaseAsync(ICollection<ReleaseInfo> releases, string link, TorznabQuery query, string title, string quality, string category)
         {
             var cleanReleaseTitle = CleanReleaseTitle(title);
-            var tags = ProcessTags(title);
+            var tags = ProcessTags(title, quality);
             var lang = ".SPANISH";
             var season = ParseSeriesSeason(title);
 
             var result = await RequestWithCookiesAsync(link);
             if (result.Status != HttpStatusCode.OK)
+            {
                 throw new ExceptionWithConfigData(result.ContentString, configData);
+            }
 
             var searchResultParser = new HtmlParser();
             using var doc = await searchResultParser.ParseDocumentAsync(result.ContentString);
@@ -505,15 +506,19 @@ namespace Jackett.Common.Indexers.Definitions
                     var contentId = -1;
 
                     if (!string.IsNullOrEmpty(contentIdStr) && !string.IsNullOrEmpty(tabla) && int.TryParse(contentIdStr, out contentId))
+                    {
                         downloadLink = link + '/' + tabla + '/' + contentIdStr;
+                    }
                 }
 
                 // if the original query was in scene format, we filter the results to match episode
                 // query.Episode != null means scene title
                 if (query.Episode != null && !episodeTitle.Contains(query.GetEpisodeSearchString()))
+                {
                     continue;
+                }
 
-                var release = new ReleaseInfo { };
+                var release = new ReleaseInfo();
 
                 if (episodeTitle.IsNullOrWhiteSpace())
                 {
@@ -539,7 +544,7 @@ namespace Jackett.Common.Indexers.Definitions
 
             if (match.Success)
             {
-                int seasonNumber = int.Parse(match.Groups[2].Value);
+                var seasonNumber = int.Parse(match.Groups[2].Value);
                 result = $"S{seasonNumber:D2}";
 
             }
@@ -560,11 +565,11 @@ namespace Jackett.Common.Indexers.Definitions
             var match = Regex.Match(episodeTitle, pattern);
             if (match.Success)
             {
-                int epStart = int.Parse(match.Groups[1].Value);
+                var epStart = int.Parse(match.Groups[1].Value);
 
                 if (match.Groups[2].Success)
                 {
-                    int epEnd = int.Parse(match.Groups[2].Value);
+                    var epEnd = int.Parse(match.Groups[2].Value);
                     result = $"E{epStart:D2}-E{epEnd:D2}";
 
                 }
@@ -582,25 +587,26 @@ namespace Jackett.Common.Indexers.Definitions
         {
             var result = "";
 
-            string pattern = @"\d+x(\d+)(?:\s*(?:-|al)\s*(?:\d+x)?(\d+))?";
+            var pattern = @"\d+x(\d+)(?:\s*(?:-|al)\s*(?:\d+x)?(\d+))?";
             var match = Regex.Match(episodeTitle, pattern);
 
             if (match.Success)
             {
-                int endIndex = match.Index + match.Length;
+                var endIndex = match.Index + match.Length;
                 if (endIndex < episodeTitle.Length)
                 {
-                    string remain = episodeTitle.Substring(endIndex).Trim();
+                    var remain = episodeTitle.Substring(endIndex).Trim();
 
                     if (remain.StartsWith("-"))
                     {
-                        string rawTitle = remain.Substring(1).Trim();
+                        var rawTitle = remain.Substring(1).Trim();
 
                         var titleName = rawTitle.TrimEnd('…', '.', ' ');
 
                         if (!string.IsNullOrEmpty(titleName))
+                        {
                             result = titleName.Replace(" ", ".");
-
+                        }
                     }
                 }
             }
@@ -687,7 +693,9 @@ namespace Jackett.Common.Indexers.Definitions
             var matches = Regex.Matches(title, "E[0-9+]");
             var count = matches.Count;
             if (count == 0)
+            {
                 return 0; //no episodes in title
+            }
 
             //eg E1-E9
             if (count == 2)
@@ -723,16 +731,20 @@ namespace Jackett.Common.Indexers.Definitions
 
             var match = Regex.Match(title, seasonPattern);
             if (match.Success)
+            {
                 result = match.Groups[1].Value.Trim();
-
+            }
 
             match = Regex.Match(title, miniseriePattern);
             if (result == "" && match.Success)
+            {
                 result = match.Groups[1].Value.Trim();
-
+            }
 
             if (result == "")
+            {
                 result = title;
+            }
 
             var index = result.IndexOfAny(new char[] { '(', '[' });
             result = index >= 0 ? result.Substring(0, index) : result;
@@ -872,24 +884,32 @@ namespace Jackett.Common.Indexers.Definitions
             return size;
         }
 
-        private static string ProcessTags(string title)
+        private static string ProcessTags(string title, string quality)
         {
-            var tags = "";
             var queryMatches = Regex.Matches(title, @"[\[\(]([^\]\)]+)[\]\)]", RegexOptions.IgnoreCase);
 
+            var tags = new List<string>();
             foreach (Match m in queryMatches)
             {
-                var tag = m.Groups[1].Value.Trim().ToUpper();
+                var tag = m.Groups[1].Value.Trim().ToUpperInvariant();
 
-                if (tag.ToLower().Equals("v. extendida"))
-                    tags += ".Directors.Cut";
-                else if (tag.ToLower().Equals("subs. integrados"))
-                    tags = ".HC";
+                if (tag.Equals("v. extendida", StringComparison.OrdinalIgnoreCase))
+                {
+                    tags.Add("Directors.Cut");
+                }
+                else if (tag.Equals("subs. integrados", StringComparison.OrdinalIgnoreCase))
+                {
+                    tags.Add("HC");
+                }
                 else
-                    tags += "." + tag;
+                {
+                    tags.Add(tag);
+                }
             }
 
-            return tags;
+            tags.RemoveAll(tag => tag.Equals(quality, StringComparison.OrdinalIgnoreCase));
+
+            return string.Join(".", tags);
         }
 
         private async Task<string> GetProtectedDownloadUrlAsync(int contentId, string contentType)
@@ -907,17 +927,23 @@ namespace Jackett.Common.Indexers.Definitions
 
             var genResponse = await RequestWithCookiesAsync(apiUrl, method: RequestType.POST, rawbody: generateJson);
             if (genResponse.Status != HttpStatusCode.OK)
+            {
                 return null;
+            }
 
             var genResult = JsonConvert.DeserializeObject<Newtonsoft.Json.Linq.JObject>(genResponse.ContentString);
             if (genResult?["success"]?.Value<bool>() != true)
+            {
                 return null;
+            }
 
-            string challenge = genResult["challenge"]?.ToString();
+            var challenge = genResult["challenge"]?.ToString();
             if (string.IsNullOrEmpty(challenge))
+            {
                 return null;
+            }
 
-            long nonce = ComputeProofOfWork(challenge, difficulty: 3);
+            var nonce = ComputeProofOfWork(challenge, difficulty: 3);
 
             var validateData = new Dictionary<string, string>
             {
@@ -929,15 +955,21 @@ namespace Jackett.Common.Indexers.Definitions
             generateJson = JsonConvert.SerializeObject(validateData);
             var valResponse = await RequestWithCookiesAsync(apiUrl, method: RequestType.POST, rawbody: generateJson);
             if (valResponse.Status != HttpStatusCode.OK)
+            {
                 return null;
+            }
 
             var valResult = JsonConvert.DeserializeObject<JObject>(valResponse.ContentString);
             if (valResult?["success"]?.Value<bool>() != true)
+            {
                 return null;
+            }
 
             var relativeUrl = valResult["download_url"]?.ToString();
             if (string.IsNullOrEmpty(relativeUrl))
+            {
                 return null;
+            }
 
             relativeUrl = relativeUrl.Replace("\\/", "/");
             if (relativeUrl.StartsWith("//"))
@@ -951,22 +983,22 @@ namespace Jackett.Common.Indexers.Definitions
         private long ComputeProofOfWork(string challenge, int difficulty = 3)
         {
             long nonce = 0;
-            string target = new string('0', difficulty);
+            var target = new string('0', difficulty);
 
             using (var sha256 = SHA256.Create())
             {
                 while (true)
                 {
-                    string text = challenge + nonce;
-                    byte[] bytes = Encoding.UTF8.GetBytes(text);
-                    byte[] hashBytes = sha256.ComputeHash(bytes);
+                    var text = challenge + nonce;
+                    var bytes = Encoding.UTF8.GetBytes(text);
+                    var hashBytes = sha256.ComputeHash(bytes);
 
-                    StringBuilder sb = new StringBuilder();
-                    foreach (byte b in hashBytes)
+                    var sb = new StringBuilder();
+                    foreach (var b in hashBytes)
                     {
                         sb.Append(b.ToString("x2"));
                     }
-                    string hashHex = sb.ToString();
+                    var hashHex = sb.ToString();
 
                     if (hashHex.StartsWith(target))
                     {
