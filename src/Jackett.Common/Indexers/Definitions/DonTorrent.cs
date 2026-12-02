@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using AngleSharp.Html.Parser;
 using Jackett.Common.Extensions;
+using Jackett.Common.Helpers;
 using Jackett.Common.Models;
 using Jackett.Common.Models.IndexerConfig;
 using Jackett.Common.Services.Interfaces;
@@ -766,56 +767,56 @@ namespace Jackett.Common.Indexers.Definitions
                     switch (qualityL)
                     {
                         case "fullbluray":
-                            size = 48318382080L; // 45 GB
+                            size = 45.Gigabytes();
                             break;
 
                         case "4k":
-                            size = 21474836480L; // 20 GB
+                            size = 20.Gigabytes();
                             break;
 
                         case "bdremux":
                         case "bdremux.1080p":
-                            size = 21474836480L; // 20 GB
+                            size = 20.Gigabytes();
                             break;
 
                         case "bluray":
                         case "bluray.1080p":
-                            size = 9663676416L;  // 9 GB
+                            size = 9.Gigabytes();
                             break;
 
                         case "microhd":
                         case "microhd.1080p":
-                            size = 4831838208L;  // 4.5 GB
+                            size = 4.5.Gigabytes();
                             break;
 
                         case "bluray.720p":
-                            size = 4294967296L;  // 4 GB
+                            size = 4.Gigabytes();
                             break;
 
                         case "microhd.720p":
                         case "hdrip":
-                            size = 2147483648L;  // 2 GB
+                            size = 2.Gigabytes();
                             break;
 
                         case "dvdrip":
                         case "hdtv":
-                            size = 1503238554L;  // 1.4 GB
+                            size = 1.4.Gigabytes();
                             break;
 
                         case "screener":
                         case "scr":
-                            size = 1073741824L;  // 1 GB
+                            size = 1.Gigabytes();
                             break;
 
                         case "cam":
                         case "telesync":
                         case "ts":
                         case "tc":
-                            size = 734003200L;   // 700 MB
+                            size = 700.Megabytes();
                             break;
 
                         default:
-                            size = 524288000L;   // 500 MB
+                            size = 500.Megabytes();
                             break;
                     }
                     break;
@@ -825,57 +826,57 @@ namespace Jackett.Common.Indexers.Definitions
                     switch (qualityL)
                     {
                         case "fullbluray":
-                            size = 10737418240L; // 10 GB
+                            size = 10.Gigabytes();
                             break;
 
                         case "4k":
-                            size = 10737418240L; // 10 GB
+                            size = 10.Gigabytes();
                             break;
 
                         case "bdremux":
                         case "bdremux.1080p":
-                            size = 8589934592L;  // 8 GB
+                            size = 8.Gigabytes();
                             break;
 
                         case "bluray":
                         case "bluray.1080p":
-                            size = 3221225472L;  // 3 GB
+                            size = 3.Gigabytes();
                             break;
 
                         case "microhd":
                         case "microhd.1080p":
-                            size = 1610612736L;  // 1.5 GB
+                            size = 1.5.Gigabytes();
                             break;
 
                         case "bluray.720p":
-                            size = 2147483648L;  // 2 GB
+                            size = 2.Gigabytes();
                             break;
 
                         case "microhd.720p":
                         case "hdtv.720p":
                         case "hdrip":
-                            size = 1073741824L;  // 1 GB
+                            size = 1.Gigabytes();
                             break;
 
                         case "dvdrip":
                         case "hdtv":
-                            size = 536870912L;   // 500 MB
+                            size = 500.Megabytes();
                             break;
 
                         case "screener":
                         case "scr":
-                            size = 419430400L;   // 400 MB
+                            size = 400.Megabytes();
                             break;
 
                         case "cam":
                         case "telesync":
                         case "ts":
                         case "tc":
-                            size = 314572800L;   // 300 MB
+                            size = 300.Megabytes();
                             break;
 
                         default:
-                            size = 524288000L;   // 500 MB
+                            size = 500.Megabytes();
                             break;
                     }
                     break;
