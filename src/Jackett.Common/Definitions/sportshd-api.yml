@@ -24,6 +24,8 @@ caps:
     - {id: 15, cat: TV/Sport, desc: "EFL Championship"}
     - {id: 16, cat: TV/Sport, desc: "Hockey"}
     - {id: 17, cat: TV/Sport, desc: "Field Hockey"}
+    - {id: 19, cat: TV/Sport, desc: "Snooker"}
+    - {id: 20, cat: TV/Sport, desc: "Cue Sports"}
     - {id: 18, cat: TV/Sport, desc: "Nascar"}
     - {id: 13, cat: TV/Sport, desc: "Other"}
 
