@@ -12,6 +12,7 @@ caps:
   categorymappings:
     - {id: 87, cat: Movies, desc: "Action Eng"}
     - {id: 88, cat: Movies, desc: "Action Hun"}
+    - {id: 101, cat: Movies, desc: "D3MON Release"}
     - {id: 79, cat: TV/Documentary, desc: "Dokumentumfilm"}
     - {id: 89, cat: Movies, desc: "Horror Anime"}
     - {id: 78, cat: Books, desc: "Horror Ebook"}
