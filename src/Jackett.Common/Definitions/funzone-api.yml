@@ -35,6 +35,8 @@ caps:
     - {id: 28, cat: PC, desc: "Software/Packs"}
     - {id: 22, cat: Movies, desc: "Classic Movies"}
     - {id: 33, cat: Movies, desc: "Movies/Pack"}
+    - {id: 34, cat: Movies/Other, desc: "Classic Cartoons"}
+    - {id: 35, cat: Movies/Other, desc: "Classic Cartoons/Pack"}
     - {id: 29, cat: Movies/UHD, desc: "Movies UHD"}
     - {id: 30, cat: TV, desc: "Shows"}
     - {id: 31, cat: Audio/Audiobook, desc: "AudioBooks"}
