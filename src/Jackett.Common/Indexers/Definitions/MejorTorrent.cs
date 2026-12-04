@@ -125,8 +125,15 @@ namespace Jackett.Common.Indexers.Definitions
             var matchWords = ((BoolConfigurationItem)configData.GetDynamic("MatchWords")).Value;
             matchWords = query.SearchTerm != "" && matchWords;
 
+            var hasSearchTerm = !string.IsNullOrWhiteSpace(query.SearchTerm);
+
             // we remove parts from the original query
             query = ParseQuery(query);
+
+            // a search whose terms were all stripped (eg. a title only in Japanese or Cyrillic) is not
+            // a request for the newest torrents: answering it with them returns unrelated results
+            if (hasSearchTerm && string.IsNullOrWhiteSpace(query.SearchTerm))
+                return new List<ReleaseInfo>();
 
             var releases = string.IsNullOrWhiteSpace(query.SearchTerm) ?
                 await PerformQueryNewest(query) :
