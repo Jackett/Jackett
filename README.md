@@ -542,7 +542,7 @@ Prior versions of Jackett are no longer supported.
  * PTFiles (PTF)
  * PThome [![(invite needed)][inviteneeded]](#)
  * PTLGS [![(invite needed)][inviteneeded]](#)
- * PTSBAO (烧包) [![(invite needed)][inviteneeded]](#)
+ * PTSBAO (烧包)
  * PTSKIT
  * PTTey [![(invite needed)][inviteneeded]](#)
  * PTtime
