@@ -375,6 +375,8 @@ caps:
     - {id: 1116, cat: Other, desc: "|- Группа 'Сиды' - хранение раздач"}
     # undocumented
     - {id: 556, cat: Audio, desc: "Архив раздач (общий музыкальный)"}
+    - {id: 134, cat: TV/Documentary, desc: "Документальные фильмы и телепередачи"}
+    - {id: 134, cat: Movies/Other, desc: "Документальные фильмы и телепередачи"}
 
   modes:
     search: [q]
