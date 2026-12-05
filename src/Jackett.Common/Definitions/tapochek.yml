@@ -4,7 +4,7 @@ name: Tapochek
 description: "Tapochek is a RUSSIAN Private Torrent Tracker for 0DAY / GENERAL"
 language: ru-RU
 type: private
-encoding: windows-1251
+encoding: UTF-8
 links:
   - https://tapochek.net/
 legacylinks:
@@ -409,14 +409,18 @@ search:
       selector: a[href^="./download.php?id="]
       attribute: href
     size:
-      selector: td:nth-child(6) > u
+      selector: td:nth-child(6)
+      attribute: data-sort-value
     date:
       # unix
-      selector: td:last-child > u
+      selector: td:last-child
+      attribute: data-sort-value
     seeders:
       selector: td.seedmed
+      attribute: data-sort-value
     leechers:
       selector: td.leechmed
+      attribute: data-sort-value
     grabs:
       selector: td:nth-child(9)
     downloadvolumefactor:
