@@ -17,27 +17,14 @@ caps:
     music-search: [q, album, artist]
 
 settings:
-  - name: info_lang
-    type: info
-    label: Language
-    default: "This indexer only supports the <b>English</b> version. Make sure to select the correct language in your account settings."
   - name: cookie
     type: text
     label: Cookie
   - name: info_cookie
     type: info_cookie
-  - name: useragent
-    type: text
-    label: User-Agent
-  - name: info_useragent
-    type: info_useragent
-  - name: freeleech
-    type: checkbox
-    label: Filter freeleech only
-    default: false
   - name: sort
     type: select
-    label: Sort request from site
+    label: Sort requested from site
     default: added
     options:
       added: created
@@ -46,97 +33,85 @@ settings:
       name: title
   - name: type
     type: select
-    label: Order request from site
-    default: _
+    label: Order requested from site
+    default: desc
     options:
-      _: desc
+      desc: desc
       asc: asc
 
 login:
-  # using cookie methods because using the form returns {"error":"Invalid login payload"} %-/
   method: cookie
   inputs:
     cookie: "{{ .Config.cookie }}"
   test:
-    path: /
-    selector: svg.lucide-log-out
+    path: api/v1/torrents?page=1&limit=1
+    selector: body:contains("items")
 
 search:
   paths:
-    - path: torrents
-  inputs:
-    q: "{{ if .Query.Artist }}{{ .Query.Artist }}{{ else }}{{ end }}{{ if .Query.Album }} {{ .Query.Album }}{{ else }}{{ end }}{{ if or .Query.Artist .Query.Album }}{{ else }}{{ .Keywords }}{{ end }}"
-    # (empty)=title/artist/album, descr=Description, uploader=Uploader, imdb=IMDb/External URL
-    search_area: ""
-    # (empty)=All, or=ANY, exact=Exact phrase
-    search_mode: ""
-    # hybrid=Smart Search, keyword=Keyword Only, semantic=Semantic Only
-    mode: hybrid
-    sort: "{{ .Config.sort }}"
-    dir: "{{ re_replace .Config.type \"_\" \"\" }}"
+    - path: api/v1/torrents
+      response:
+        type: json
 
-  headers:
-    User-Agent: ["{{ .Config.useragent }}"]
+  inputs:
+    q: "{{ if .Query.Artist }}{{ .Query.Artist }}{{ end }}{{ if and .Query.Artist .Query.Album }} {{ end }}{{ if .Query.Album }}{{ .Query.Album }}{{ end }}{{ if or .Query.Artist .Query.Album }}{{ else }}{{ .Keywords }}{{ end }}"
+    page: 1
+    limit: 50
+    include_pinned: 0
+    mode: keyword
+    sort: "{{ .Config.sort }}"
+    dir: "{{ .Config.type }}"
 
   rows:
-    selector: "table[class*=\"TorrentTable_table__\"]:nth-child(2) > tbody > tr:has(a[href*=\"download.php?id=\"]){{ if .Config.freeleech }}:has(span[class*=\"Badge_gold__\"]:contains(\"FREE\")){{ else }}{{ end }}"
+    selector: items
 
   fields:
     category:
       text: 1
+    _id:
+      selector: id
     title:
-      selector: a[href*="torrents/"]
+      selector: name
     details:
-      selector: a[href*="torrents/"]
-      attribute: href
+      text: "{{ .Config.sitelink }}torrents/{{ .Result._id }}"
     download:
-      selector: a[href*="download.php?id="]
-      attribute: href
-    poster:
-      selector: img[src*="cover_"]
-      attribute: src
-      filters:
-        - name: prepend
-          args: "https://images.weserv.nl/?url={{ .Config.sitelink }}" # for display on dashboard
-        - name: append
-          args: "&w=180&h=270" # for display on dashboard
-    date_ago:
-      # 8 hours ago
-      selector: span:contains(" ago")
-      optional: true
-      filters:
-        - name: timeago
-    date_year:
-      # 15/10/2026, 18:48
-      selector: span:contains("/"):contains(":"):contains(",")
-      optional: true
-      filters:
-        - name: append
-          args: " +07:00" # ICT
-        - name: dateparse
-          args: "dd/MM/yyyy, HH:mm zzz"
+      text: "{{ .Config.sitelink }}download.php?id={{ .Result._id }}"
+    infohash:
+      selector: info_hash
     date:
-      text: "{{ if or .Result.date_ago .Result.date_year }}{{ or .Result.date_ago .Result.date_year }}{{ else }}now{{ end }}"
+      selector: added_at
     size:
-      selector: td[data-label="Size"]
+      selector: size_bytes
+    files:
+      selector: num_files
     seeders:
-      selector: td[data-label="Seed"]
+      selector: seeders
     leechers:
-      selector: td[data-label="Leech"]
+      selector: leechers
     grabs:
-      selector: td[data-label="Snatched"]
+      selector: times_completed
     downloadvolumefactor:
+      selector: sp_state
       case:
-        span[class*="Badge_gold__"]:contains("FREE"): 0
+        "2": 0
+        "4": 0
+        "5": 0.5
+        "6": 0.5
+        "7": 0.3
         "*": 1
     uploadvolumefactor:
-      text: 1
+      selector: sp_state
+      case:
+        "3": 2
+        "4": 2
+        "6": 2
+        "*": 1
     minimumratio:
       text: 0.4
     minimumseedtime:
       # 60 hours (as seconds = 60 x 60 x 60)
       text: 216000
     description:
-      selector: td:nth-child(1)
-      remove: a, b, font, img, span
-# engine n/a
+      selector: small_descr
+      optional: true
+# json api
