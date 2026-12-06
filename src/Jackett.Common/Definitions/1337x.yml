@@ -192,6 +192,11 @@ search:
   keywordsfilters:
     - name: re_replace # daily standard S2023 > 2023
       args: ["\\bS(20\\d{2})\\b", "$1"]
+    - name: re_replace # site rejects any query containing "blood" with "Bad search request."
+      args: ["(?i)blood(y)?", " "]
+    - name: re_replace
+      args: ["\\s+", " "]
+    - name: trim
 
   rows:
     selector: "tr:has(a[href^=\"/torrent/\"]){{ if .Config.uploader }}:has(td[class^=\"coll-5\"]:contains({{ .Config.uploader }})){{ else }}{{ end }}"
