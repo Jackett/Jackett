@@ -629,6 +629,7 @@ namespace Jackett.Common.Indexers.Definitions
             caps.Categories.AddCategoryMapping(2441, TorznabCatType.BooksEBook, "|- Кулинария. Цветоводство. Домоводство");
             caps.Categories.AddCategoryMapping(2442, TorznabCatType.BooksEBook, "|- Культура. Искусство. История");
             caps.Categories.AddCategoryMapping(2125, TorznabCatType.Books, "Медицина и здоровье");
+            caps.Categories.AddCategoryMapping(2212, TorznabCatType.Books, "|- Популярные книги о медицине и здоровье");
             caps.Categories.AddCategoryMapping(2133, TorznabCatType.Books, "|- Клиническая медицина до 1980 года");
             caps.Categories.AddCategoryMapping(2130, TorznabCatType.Books, "|- Клиническая медицина с 1980 по 2000 год");
             caps.Categories.AddCategoryMapping(2313, TorznabCatType.Books, "|- Клиническая медицина после 2000 года");
