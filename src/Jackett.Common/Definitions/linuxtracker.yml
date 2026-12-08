@@ -283,6 +283,7 @@ caps:
     - {id: 32, cat: PC/ISO, desc: "Rocky Linux"}
     - {id: 1223, cat: PC/ISO, desc: "Rosa"}
     - {id: 2117, cat: PC/ISO, desc: "Runtu"}
+    - {id: 60, cat: PC/ISO, desc: "RuscaLinux"}
     - {id: 14, cat: PC/ISO, desc: "Sabayon"}
     - {id: 2118, cat: PC/ISO, desc: "Salentos"}
     - {id: 477, cat: PC/ISO, desc: "Salix"}
