@@ -21,6 +21,7 @@ caps:
     - {id: 19, cat: Movies/Other, desc: "Films [Shorts]"}
     - {id: 17, cat: Movies/Other, desc: "Films [Documentary]"}
     - {id: 12, cat: Movies/Other, desc: "Films FanEdits/Restorations"}
+    - {id: 87, cat: Movies/Other, desc: "Films Remux"}
     - {id: 2, cat: TV, desc: "Series [Complete Seasons]"}
     - {id: 9, cat: TV/Anime, desc: "Anime [Series/OVAs]"}
     - {id: 41, cat: TV, desc: "Series Single Episodes"}
