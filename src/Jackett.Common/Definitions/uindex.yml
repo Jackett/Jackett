@@ -41,11 +41,11 @@ search:
     c: 0
 
   rows:
-    selector: table.sr-table > tbody > tr:has(a[href^="magnet:?xt="])
+    selector: table.uk-table > tbody > tr:has(a[href^="magnet:?xt="])
 
   fields:
     category:
-      selector: a[href^="/search.php?c="]
+      selector: a.uk-cat
       attribute: href
       filters:
         - name: querystring
@@ -59,13 +59,20 @@ search:
       selector: a[href^="magnet:?xt="]
       attribute: href
     date:
-      selector: td.sr-col-uploaded
+      # 2026-12-08 16:28 UTC
+      selector: td.c-age > time
+      attribute: title
+      filters:
+        - name: replace
+          args: ["UTC", "+00:00"] # GMT
+        - name: dateparse
+          args: "yyyy-MM-dd HH:mm zzz"
     size:
-      selector: td.sr-col-size
+      selector: td.c-size
     seeders:
-      selector: td.sr-col-seeders
+      selector: td.c-seed
     leechers:
-      selector: td.sr-col-leechers
+      selector: td.c-leech
     downloadvolumefactor:
       text: 0
     uploadvolumefactor:
