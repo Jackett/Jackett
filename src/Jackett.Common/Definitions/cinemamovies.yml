@@ -177,11 +177,11 @@ search:
     size:
       selector: td:nth-child(4)
     seeders:
-      selector: a[href$="#seedy"]
+      selector: a[title="Seedy"]
     leechers:
-      selector: a[href$="#leechy"]
+      selector: a[title="Leechy"]
     grabs:
-      selector: td:last-child > small> span
+      selector: a[title*="Razy pobrano tego torrenta"]
     downloadvolumefactor:
       case:
         img[src="pic/free.png"]: 0
