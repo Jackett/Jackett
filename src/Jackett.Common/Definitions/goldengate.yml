@@ -108,13 +108,17 @@ settings:
   - name: password
     type: password
     label: Password
+  - name: freeleech
+    type: checkbox
+    label: Search freeleech only
+    default: false
   - name: sort
     type: select
     label: Sort requested from site
     default: added
     options:
       added: created
-      seeds: seeders
+      seed: seeders
       size: size
       name: title
   - name: type
@@ -124,10 +128,6 @@ settings:
     options:
       desc: desc
       asc: asc
-  - name: info_tpp
-    type: info
-    label: Results Per Page
-    default: For best results, change the <b>Anzahl der Torrents beim Durchsuchen</b> <i>Torrents per page:</i> setting to <b>60</b> on your account profile. The default is <i>15</i>.
 
 login:
   path: login.php
@@ -143,82 +143,84 @@ login:
     path: index.php
     selector: a[href="logout.php"]
 
-download:
-  selectors:
-    - selector: a[href^="download_ssl.php?torrent="]
-      attribute: href
-
 search:
   paths:
-    - path: selection.php
+    # cart gives 30 results, selection gives 20 results, num-of-torrents setting is ignored
+    - path: cart.php
   inputs:
-    $raw: "{{ range .Categories }}c{{.}}=1&{{end}}"
+    # does not support multi category selection
+    cat: 0
     search: "{{ .Keywords }}"
-    # 0 name, 1 descr, 2 both
-    blah: 0
-    orderby: "{{ .Config.sort }}"
-    sort: "{{ .Config.type }}"
+    sort: "{{ .Config.sort }}_{{ .Config.type }}"
+    quick: "{{ if .Config.freeleech }}onlyup{{ else }}{{ end }}"
 
   rows:
-    selector: div.selection_wrap
+    selector: table > tbody > tr
 
   fields:
     category_p1:
-      selector: div.kat_cat_pic_name
+      case:
+        td:nth-child(2) > span[style$="800000;"]: Movie
+        td:nth-child(2) > span[style$="DB7093;"]: Serien
+        td:nth-child(2) > span[style$="DAA520;"]: Anime
+        td:nth-child(2) > span[style$="FF4500;"]: Kids
+        td:nth-child(2) > span[style$="D2B48C;"]: TV
+        td:nth-child(2) > span[style$="800080;"]: Klassiker
+        td:nth-child(2) > span[style$="DC143C;"]: Music
+        td:nth-child(2) > span[style$="71a87c;"]: Releaser
+        td:nth-child(2) > span[style$="EECFA1;"]: Doku
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("Nintendo"): Game
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("PlayStation"): Game
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("PC"): Game
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("PSP"): Game
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("Wii"): Game
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("XBOX"): Game
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("Win"): App
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("Other"): App
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("Linux"): App
+        td:nth-child(2) > span[style$="D3AF37;"]:contains("Mac"): App
+        td:nth-child(2) > span[style$="de10c2;"]: XXX
+        td:nth-child(2) > span[style$="8B4513;"]: Sonstiges
     category_p2:
-      selector: div.kat_cat_pic_name_b
+      selector: td:nth-child(2) > span
     categorydesc:
       text: "{{ .Result.category_p1 }} {{ .Result.category_p2 }}"
     title:
-      selector: a.selection_a
-      filters:
-        - name: re_replace
-          args: ["^\\[[\\w ]*\\]\\s?", ""]
+      selector: td:nth-child(3) > a
     details:
-      selector: a.selection_a
+      selector: td:nth-child(3) > a
       attribute: href
     download:
-      selector: a.selection_a
+      selector: a[href^="download_ssl.php?torrent="]
       attribute: href
     poster:
-      selector: div[id^="details"] img
+      selector: img.sl_pic_thumb
       attribute: src
-    size:
-      selector: div.selection_unter_ad
-    grabs:
-      selector: div.selection_unter_ae
-    date_day:
-      # Heute 13:30:04
-      # Gestern 09:10:10
-      selector: div.selection_unter_ab:not(:contains("."))
-      optional: true
+    imdbid:
+      selector: a[href*="imdb.com/de/title/tt"]
+      attribute: href
+    tmdbid:
+      selector: a[href*="themoviedb.org/movie/"], a[href*="themoviedb.org/tv/"]
+      attribute: href
+    date:
+      selector: td:nth-child(5)
       filters:
-        - name: replace
-          args: ["Heute", "Today"]
-        - name: replace
-          args: ["Gestern", "Yesterday"]
-        - name: append
-          args: " +01:00" # CET
-    date_year:
-      # 30.02.2018 um 23:12:50
-      selector: div.selection_unter_ab:contains(".")
-      optional: true
-      filters:
-        - name: replace
-          args: [" um", ""]
         - name: append
           args: " +01:00" # CET
         - name: dateparse
-          args: "dd.MM.yyyy HH:mm:ss zzz"
-    date:
-      text: "{{ if or .Result.date_year .Result.date_day }}{{ or .Result.date_year .Result.date_day }}{{ else }}now{{ end }}"
+          args: "dd.MM.yyyy zzz"
+    size:
+      selector: td:nth-child(6)
     seeders:
-      selector: div.selection_unter_aa
+      selector: td:nth-child(7) > span:nth-child(1)
     leechers:
-      selector: div.selection_unter_aaa
+      selector: td:nth-child(7) > span:nth-child(2)
+    grabs:
+      selector: td:nth-child(7) > span:nth-child(4)
     downloadvolumefactor:
       case:
         ":root:has(div.onlyup)": 0 # GLobal Freeleech event
+        td:nth-child(2) > span:contains("OnlyUp"): 0
         "*": 1
     uploadvolumefactor:
       text: 1
