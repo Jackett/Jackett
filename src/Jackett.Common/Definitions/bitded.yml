@@ -121,6 +121,9 @@ search:
     download:
       selector: a[href^="download.php"]
       attribute: href
+      filters:
+        - name: re_replace
+          args: ["&rand=\\d+", ""]
     files:
       selector: td:nth-last-child(9)
     date:
