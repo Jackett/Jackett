@@ -53,6 +53,15 @@ stages:
               runtime: win-x86
               archiveType: zip
               artifactName: Jackett.Binaries.Windows.zip
+              installerName: Jackett.Installer.Windows
+            WindowsARM64:
+              buildDescription: Windows ARM64
+              imageName: windows-2025
+              framework: $(netCoreFramework)
+              runtime: win-arm64
+              archiveType: zip
+              artifactName: Jackett.Binaries.WindowsARM64.zip
+              installerName: Jackett.Installer.WindowsARM64
             macOS:
               buildDescription: macOS
               imageName: macOS-15
@@ -320,7 +329,7 @@ stages:
                 /O"$(Build.ArtifactStagingDirectory)"
                 /DMyAppVersion=$(jackettVersion)
                 /DMySourceFolder=$(Build.BinariesDirectory)/Jackett
-                /DMyOutputFilename=Jackett.Installer.Windows
+                /DMyOutputFilename=$(installerName)
 
           - task: PublishBuildArtifacts@1
             inputs:
@@ -658,6 +667,6 @@ stages:
                     $successCount = (Select-String "Uploaded file successfully:" -InputObject $logInspect -AllMatches).Matches.Count
                     $failureCount = (Select-String "Duplicate asset found:" -InputObject $logInspect -AllMatches).Matches.Count
                     Write-Output "Success count is: $successCount and failure count is: $failureCount"
-                    if (($successCount -ne 11) -or ($failureCount -ne 0)) { Write-Host "##vso[task.complete result=Failed;]DONE" }
+                    if (($successCount -ne 13) -or ($failureCount -ne 0)) { Write-Host "##vso[task.complete result=Failed;]DONE" }
                   }
                 }

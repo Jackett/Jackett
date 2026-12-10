@@ -11,6 +11,7 @@ namespace Jackett.Common.Utils
             FullFrameworkWindows,
             Mono,
             CoreWindows,
+            CoreWindowsArm64,
             CoreMacOs,
             CoreMacOsArm64,
             CoreLinuxAmdx64,
@@ -26,6 +27,8 @@ namespace Jackett.Common.Utils
             if (DotNetCoreUtil.IsRunningOnDotNetCore)
             {
                 //Dot Net Core
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+                    return JackettVariant.CoreWindowsArm64;
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                     return JackettVariant.CoreWindows;
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && RuntimeInformation.ProcessArchitecture == Architecture.X64)
@@ -69,6 +72,8 @@ namespace Jackett.Common.Utils
                     return "Jackett.Binaries.Mono.tar.gz";
                 case JackettVariant.CoreWindows:
                     return "Jackett.Binaries.Windows.zip";
+                case JackettVariant.CoreWindowsArm64:
+                    return "Jackett.Binaries.WindowsARM64.zip";
                 case JackettVariant.CoreMacOs:
                     return "Jackett.Binaries.macOS.tar.gz";
                 case JackettVariant.CoreMacOsArm64:
