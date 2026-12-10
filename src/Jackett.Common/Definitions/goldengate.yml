@@ -128,6 +128,10 @@ settings:
     options:
       desc: desc
       asc: asc
+  - name: info_tpp
+    type: info
+    label: Results Per Page
+    default: For best results, change the <b>Anzahl der Torrents beim Durchsuchen</b> <i>Torrents per page:</i> setting to <b>60</b> on your account profile. The default is <i>15</i>.
 
 login:
   path: login.php
@@ -145,7 +149,6 @@ login:
 
 search:
   paths:
-    # cart gives 30 results, selection gives 20 results, num-of-torrents setting is ignored
     - path: cart.php
   inputs:
     # does not support multi category selection
@@ -155,7 +158,7 @@ search:
     quick: "{{ if .Config.freeleech }}onlyup{{ else }}{{ end }}"
 
   rows:
-    selector: table > tbody > tr
+    selector: table > tbody > tr:not(tr:first-child)
 
   fields:
     category_p1:
