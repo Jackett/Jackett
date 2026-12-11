@@ -93,6 +93,7 @@ caps:
     - {id: MoviesBlu-rayDiscs, cat: Movies, desc: "Movies Blu-ray Discs"}
     - {id: MoviesAnimation, cat: Movies, desc: "Movies Animation"}
     - {id: MoviesAsian, cat: Movies, desc: "Movies Asian"}
+    - {id: MoviesCAM/TS, cat: Movies, desc: "Movies CAM/TS"}
     - {id: MoviesDVD, cat: Movies/DVD, desc: "Movies DVD"}
     - {id: MoviesDocumentary, cat: Movies/Other, desc: "Movies Documentary"}
     - {id: MoviesDubbedMovies, cat: Movies, desc: "Movies Dubbed"}
