@@ -268,6 +268,7 @@ Prior versions of Jackett are no longer supported.
  * alingPT
  * AlphaRatio (AR)
  * AmigosShareClub (ASC)
+ * Angel-of-Liberty
  * AnimeBytes (AB)
  * AnimeTorrents.ro (Anime Torrents Romania)
  * AnimeZ (AnimeTorrents)
