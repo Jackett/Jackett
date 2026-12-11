@@ -161,37 +161,16 @@ search:
     selector: table > tbody > tr:not(tr:first-child)
 
   fields:
-    category_p1:
-      case:
-        td:nth-child(2) > span[style$="800000;"]: Movie
-        td:nth-child(2) > span[style$="DB7093;"]: Serien
-        td:nth-child(2) > span[style$="DAA520;"]: Anime
-        td:nth-child(2) > span[style$="FF4500;"]: Kids
-        td:nth-child(2) > span[style$="D2B48C;"]: TV
-        td:nth-child(2) > span[style$="800080;"]: Klassiker
-        td:nth-child(2) > span[style$="DC143C;"]: Music
-        td:nth-child(2) > span[style$="71a87c;"]: Releaser
-        td:nth-child(2) > span[style$="EECFA1;"]: Doku
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("Nintendo"): Game
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("PlayStation"): Game
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("PC"): Game
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("PSP"): Game
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("Wii"): Game
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("XBOX"): Game
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("Win"): App
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("Other"): App
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("Linux"): App
-        td:nth-child(2) > span[style$="D3AF37;"]:contains("Mac"): App
-        td:nth-child(2) > span[style$="de10c2;"]: XXX
-        td:nth-child(2) > span[style$="8B4513;"]: Sonstiges
-    category_p2:
-      selector: td:nth-child(2) > span
-    categorydesc:
-      text: "{{ .Result.category_p1 }} {{ .Result.category_p2 }}"
+    category:
+      selector: a[href^="cart.php?cat="]
+      attribute: href
+      filters:
+        - name: querystring
+          args: cat
     title:
-      selector: td:nth-child(3) > a
+      selector: td:nth-child(4) > a
     details:
-      selector: td:nth-child(3) > a
+      selector: td:nth-child(4) > a
       attribute: href
     download:
       selector: a[href^="download_ssl.php?torrent="]
@@ -205,25 +184,42 @@ search:
     tmdbid:
       selector: a[href*="themoviedb.org/movie/"], a[href*="themoviedb.org/tv/"]
       attribute: href
-    date:
+    files:
       selector: td:nth-child(5)
+    date_today:
+      # Gestern 19:33:17
+      # Heute 09:29:21
+      selector: td:nth-child(8):contains("Gestern"), td:nth-child(8):contains("Heute")
+      optional: true
+      filters:
+        - name: replace
+          args: ["Heute", "Today"]
+        - name: replace
+          args: ["Gestern", "Yesterday"]
+        - name: fuzzytime
+    date_year:
+      # 09.12.2026 23:14
+      selector: td:nth-child(8):contains(".")
+      optional: true
       filters:
         - name: append
           args: " +01:00" # CET
         - name: dateparse
-          args: "dd.MM.yyyy zzz"
+          args: "dd.MM.yyyy HH:mm zzz"
+    date:
+      text: "{{ if or .Result.date_today .Result.date_year }}{{ or .Result.date_today .Result.date_year }}{{ else }}now{{ end }}"
     size:
-      selector: td:nth-child(6)
+      selector: td:nth-child(9)
     seeders:
-      selector: td:nth-child(7) > span:nth-child(1)
+      selector: td:nth-child(10) > span:nth-child(1)
     leechers:
-      selector: td:nth-child(7) > span:nth-child(2)
+      selector: td:nth-child(10) > span:nth-child(2)
     grabs:
-      selector: td:nth-child(7) > span:nth-child(4)
+      selector: td:nth-child(10) > span:nth-child(4)
     downloadvolumefactor:
       case:
         ":root:has(div.onlyup)": 0 # GLobal Freeleech event
-        td:nth-child(2) > span:contains("OnlyUp"): 0
+        td:nth-child(4) > span:contains("OnlyUp"): 0
         "*": 1
     uploadvolumefactor:
       text: 1
