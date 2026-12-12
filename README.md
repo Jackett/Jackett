@@ -607,6 +607,7 @@ Prior versions of Jackett are no longer supported.
  * Stellarwinds
  * Superbits (SBS)
  * Swarmazon
+ * T411 Rétro
  * TangPT (躺平)
  * Tapochek
  * Tasmanit
