@@ -47,6 +47,7 @@ caps:
     - {id: 28, cat: Console/Wii, desc: "Games Wii"}
     - {id: 30, cat: Console/NDS, desc: "Games Nintendo DS"}
     - {id: 48, cat: Console/Other, desc: "Games Nintendo Switch"}
+    - {id: 50, cat: Console/Other, desc: "Games Nintendo Switch 2"}
 
     - {id: 23, cat: PC/ISO, desc: "PC ISO"}
     - {id: 24, cat: PC/Mac, desc: "PC Mac"}
