@@ -45,6 +45,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication" Version="2.3.15" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Cookies" Version="2.3.15" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc" Version="2.3.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Core" Version="2.3.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Formatters.Json" Version="2.3.15" />
     <PackageReference Include="Microsoft.AspNetCore.ResponseCompression" Version="2.3.15" />
     <PackageReference Include="Microsoft.AspNetCore.Rewrite" Version="2.3.15" />
     <PackageReference Include="Microsoft.AspNetCore.StaticFiles" Version="2.3.15" />
