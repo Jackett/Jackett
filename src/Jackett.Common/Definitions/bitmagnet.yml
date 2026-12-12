@@ -38,7 +38,11 @@ caps:
     music-search: [q]
     book-search: [q]
 
-settings: []
+settings:
+  - name: info
+    type: info
+    label: About BitMagnet
+    default: "<a href=\"https://bitmagnet.io/\" target=\"_blank\">https://bitmagnet.io/</a>"
 
 search:
   paths:
