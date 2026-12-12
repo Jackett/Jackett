@@ -24,6 +24,7 @@ caps:
     - {id: AnimeAnimeOther, cat: TV/Anime, desc: "Anime Other"}
     - {id: AnimeEnglishtranslated, cat: TV/Anime, desc: "Anime English translated"}
     - {id: AnimeHentai, cat: XXX, desc: "Anime Hentai"}
+    - {id: AnimeOnePiece, cat: TV/Anime, desc: "Anime One Piece"}
     - {id: Applications, cat: PC/0day, desc: Applications}
     - {id: ApplicationsAndroid, cat: PC/Mobile-Android, desc: "Applications Android"}
     - {id: ApplicationsWindows, cat: PC/0day, desc: "Applications Windows"}
@@ -45,15 +46,21 @@ caps:
     - {id: GamesPC, cat: PC/Games, desc: "Games PC"}
     - {id: GamesWindows, cat: PC/Games, desc: "Games Windows"}
     - {id: Movies, cat: Movies, desc: Movies}
+    - {id: Movies3DMovies, cat: Movies/3D, desc: "Movies 3D Movies"}
     - {id: MoviesAction, cat: Movies, desc: Movies Action}
+    - {id: MoviesAdventure, cat: Movies, desc: "Movies Adventure"}
+    - {id: MoviesAnimation, cat: Movies, desc: "Movies Animation"}
     - {id: MoviesBollywood, cat: Movies, desc: "Movies Bollywood"}
     - {id: MoviesComedy, cat: Movies, desc: "Movies Comedy"}
     - {id: MoviesConcerts, cat: Movies, desc: "Movies Concerts"}
     - {id: MoviesCrime, cat: Movies, desc: "Movies Crime"}
     - {id: MoviesDocumentary, cat: TV/Documentary, desc: "Movies Documentary"}
+    - {id: MoviesDrama, cat: Movies, desc: "Movies Drama"}
     - {id: MoviesDubbedMovies, cat: Movies, desc: "Movies Dubbed Movies"}
+    - {id: MoviesFantasy, cat: Movies, desc: "Movies Fantasy"}
     - {id: MoviesHighresMovies, cat: Movies, desc: "Movies Highres Movies"}
     - {id: MoviesHorror, cat: Movies, desc: "Movies Horror"}
+    - {id: MoviesMoviesOther, cat: Movies/Other, desc: "Movies Other"}
     - {id: MoviesMusicvideos, cat: Audio/Video, desc: "Movies Musicvideos"}
     - {id: MoviesThriller, cat: Movies, desc: "Movies Thriller"}
     - {id: Music, cat: Audio, desc: Music}
@@ -63,9 +70,10 @@ caps:
     - {id: MusicHardrock, cat: Audio, desc: "Music Hardrock"}
     - {id: MusicHipHop, cat: Audio, desc: "Music Hip Hop"}
     - {id: MusicLossless, cat: Audio/Lossless, desc: "Music Lossless"}
-    - {id: MusicMp, cat: Audio/MP3, desc: "Music Mp3"}
+    - {id: MusicMp3, cat: Audio/MP3, desc: "Music Mp3"}
     - {id: MusicRB, cat: Audio, desc: "Music R&B"}
     - {id: MusicRap, cat: Audio, desc: "Music Rap"}
+    - {id: MusicSoundtracks, cat: Audio/Other, desc: "Music Soundtracks"}
     - {id: MusicTranceHouseDance, cat: Audio, desc: "Music Trance House Dance"}
     - {id: Other, cat: Other, desc: Other}
     - {id: OtherComics, cat: Other, desc: "Other Comics"}
@@ -125,7 +133,7 @@ search:
       selector: div.tt-name > span.smallish
       filters:
         - name: re_replace
-          args: ["[^A-Za-z]+", ""] # strip everything but letters
+          args: ["[^A-Za-z0-9]+", ""] # strip everything but letters and digits
     title:
       selector: div.tt-name > a[href^="/"]
     details:
