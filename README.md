@@ -119,6 +119,7 @@ Prior versions of Jackett are no longer supported.
  * Mac Torrents Download
  * Magnet Cat
  * MagnetDownload
+ * Magnetissimo (Local DHT) [[site](https://github.com/sergiotapia/magnetissimo)]
  * MegaPeer
  * MejorTorrent
  * Mikan
@@ -208,7 +209,6 @@ Prior versions of Jackett are no longer supported.
  * Kinozal
  * LostFilm.tv
  * Magnetico (Local DHT) [[site](https://github.com/boramalper/magnetico)]
- * Magnetissimo (Local DHT) [[site](https://github.com/sergiotapia/magnetissimo)]
  * Magnetz [PAY2DL]
  * Marine Tracker
  * Mazepa
