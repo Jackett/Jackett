@@ -185,11 +185,11 @@ search:
       selector: a[href*="themoviedb.org/movie/"], a[href*="themoviedb.org/tv/"]
       attribute: href
     files:
-      selector: td:nth-child(5)
+      selector: td:nth-child(8)
     date_today:
       # Gestern 19:33:17
       # Heute 09:29:21
-      selector: td:nth-child(8):contains("Gestern"), td:nth-child(8):contains("Heute")
+      selector: td:nth-child(11):contains("Gestern"), td:nth-child(11):contains("Heute")
       optional: true
       filters:
         - name: replace
@@ -199,7 +199,7 @@ search:
         - name: fuzzytime
     date_year:
       # 09.12.2026 23:14
-      selector: td:nth-child(8):contains(".")
+      selector: td:nth-child(11):contains(".")
       optional: true
       filters:
         - name: append
@@ -209,13 +209,13 @@ search:
     date:
       text: "{{ if or .Result.date_today .Result.date_year }}{{ or .Result.date_today .Result.date_year }}{{ else }}now{{ end }}"
     size:
-      selector: td:nth-child(9)
+      selector: td:nth-child(12)
     seeders:
-      selector: td:nth-child(10) > span:nth-child(1)
+      selector: td:nth-child(13) > span:nth-child(1)
     leechers:
-      selector: td:nth-child(10) > span:nth-child(2)
+      selector: td:nth-child(13) > span:nth-child(2)
     grabs:
-      selector: td:nth-child(10) > span:nth-child(4)
+      selector: td:nth-child(13) > span:nth-child(4)
     downloadvolumefactor:
       case:
         ":root:has(div.onlyup)": 0 # GLobal Freeleech event
