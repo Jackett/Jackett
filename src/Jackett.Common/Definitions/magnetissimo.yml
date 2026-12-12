@@ -97,11 +97,13 @@ settings:
     type: info
     label: About Magnetissimo
     default: "<a href=\"https://github.com/sergiotapia/magnetissimo\" target=\"_blank\">https://github.com/sergiotapia/magnetissimo</a>"
+
 search:
   paths:
     - path: api
       response:
         type: xml
+
   inputs:
     t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
     q: "{{ .Keywords }}"
