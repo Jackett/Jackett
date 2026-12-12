@@ -1,0 +1,151 @@
+---
+id: magnetissimo
+name: Magnetissimo (Local DHT)
+description: "Magnetissimo is a self-hosted BitTorrent DHT search engine"
+language: en-US
+type: public
+encoding: UTF-8
+links:
+  - http://127.0.0.1:4000/
+  - http://magnetissimo:4000/
+
+caps:
+  categorymappings:
+    - {id: 1000, cat: Console, desc: "Console"}
+    - {id: 1010, cat: Console/NDS, desc: "Console/NDS"}
+    - {id: 1020, cat: Console/PSP, desc: "Console/PSP"}
+    - {id: 1030, cat: Console/Wii, desc: "Console/Wii"}
+    - {id: 1040, cat: Console/XBox, desc: "Console/XBox"}
+    - {id: 1050, cat: Console/XBox 360, desc: "Console/XBox 360"}
+    - {id: 1060, cat: Console/Wiiware, desc: "Console/Wiiware"}
+    - {id: 1070, cat: Console/XBox 360 DLC, desc: "Console/XBox 360 DLC"}
+    - {id: 1080, cat: Console/PS3, desc: "Console/PS3"}
+    - {id: 1090, cat: Console/Other, desc: "Console/Other"}
+    - {id: 1110, cat: Console/3DS, desc: "Console/3DS"}
+    - {id: 1120, cat: Console/PS Vita, desc: "Console/PS Vita"}
+    - {id: 1130, cat: Console/WiiU, desc: "Console/WiiU"}
+    - {id: 1140, cat: Console/XBox One, desc: "Console/XBox One"}
+    - {id: 1180, cat: Console/PS4, desc: "Console/PS4"}
+    - {id: 2000, cat: Movies, desc: "Movies"}
+    - {id: 2010, cat: Movies/Foreign, desc: "Movies/Foreign"}
+    - {id: 2020, cat: Movies/Other, desc: "Movies/Other"}
+    - {id: 2030, cat: Movies/SD, desc: "Movies/SD"}
+    - {id: 2040, cat: Movies/HD, desc: "Movies/HD"}
+    - {id: 2045, cat: Movies/UHD, desc: "Movies/UHD"}
+    - {id: 2050, cat: Movies/BluRay, desc: "Movies/BluRay"}
+    - {id: 2060, cat: Movies/3D, desc: "Movies/3D"}
+    - {id: 2070, cat: Movies/DVD, desc: "Movies/DVD"}
+    - {id: 2080, cat: Movies/WEB-DL, desc: "Movies/WEB-DL"}
+    - {id: 2090, cat: Movies, desc: "Movies/x265"}
+    - {id: 3000, cat: Audio, desc: "Audio"}
+    - {id: 3010, cat: Audio/MP3, desc: "Audio/MP3"}
+    - {id: 3020, cat: Audio/Video, desc: "Audio/Video"}
+    - {id: 3030, cat: Audio/Audiobook, desc: "Audio/Audiobook"}
+    - {id: 3040, cat: Audio/Lossless, desc: "Audio/Lossless"}
+    - {id: 3050, cat: Audio/Other, desc: "Audio/Other"}
+    - {id: 3060, cat: Audio/Foreign, desc: "Audio/Foreign"}
+    - {id: 4000, cat: PC, desc: "PC"}
+    - {id: 4010, cat: PC/0day, desc: "PC/0day"}
+    - {id: 4020, cat: PC/ISO, desc: PC/ISO"}
+    - {id: 4030, cat: PC/Mac, desc: "PC/Mac"}
+    - {id: 4040, cat: PC/Mobile-Other, desc: "PC/Mobile-Other"}
+    - {id: 4050, cat: PC/Games, desc: "PC/Games"}
+    - {id: 4060, cat: PC/Mobile-iOS, desc: "PC/Mobile-iOS"}
+    - {id: 4070, cat: PC/Mobile-Android, desc: "PC/Mobile-Android"}
+    - {id: 5000, cat: TV, desc: "TV"}
+    - {id: 5010, cat: TV/WEB-DL, desc: "TV/WEB-DL"}
+    - {id: 5020, cat: TV/Foreign, desc: "TV/Foreign"}
+    - {id: 5030, cat: TV/SD, desc: "TV/SD"}
+    - {id: 5040, cat: TV/HD, desc: "TV/HD"}
+    - {id: 5045, cat: TV/UHD, desc: "TV/UHD"}
+    - {id: 5050, cat: TV/Other, desc: "TV/Other"}
+    - {id: 5060, cat: TV/Sport, desc: "TV/Sport"}
+    - {id: 5070, cat: TV/Anime, desc: "TV/Anime"}
+    - {id: 5080, cat: TV/Documentary, desc: "TV/Documentary"}
+    - {id: 5090, cat: TV, desc: "TV/x265"}
+    - {id: 6000, cat: XXX, desc: "XXX"}
+    - {id: 6010, cat: XXX/DVD, desc: "XXX/DVD"}
+    - {id: 6020, cat: XXX/WMV, desc: "XXX/WMV"}
+    - {id: 6030, cat: XXX/XviD, desc: "XXX/XviD"}
+    - {id: 6040, cat: XXX/x264, desc: "XXX/x264"}
+    - {id: 6045, cat: XXX/UHD, desc: "XXX/UHD"}
+    - {id: 6050, cat: XXX/Pack, desc: "XXX/Pack"}
+    - {id: 6060, cat: XXX/ImageSet, desc: "XXX/ImageSet"}
+    - {id: 6070, cat: XXX/Other, desc: "XXX/Other"}
+    - {id: 6080, cat: XXX/SD, desc: "XXX/SD"}
+    - {id: 6090, cat: XXX/WEB-DL, desc: "XXX/WEB-DL"}
+    - {id: 7000, cat: Books, desc: "Books"}
+    - {id: 7010, cat: Books/Mags, desc: "Books/Mags"}
+    - {id: 7020, cat: Books/EBook, desc: "Books/EBook"}
+    - {id: 7030, cat: Books/Comics, desc: "Books/Comics"}
+    - {id: 7040, cat: Books/Technical, desc: "Books/Technical"}
+    - {id: 7050, cat: Books/Other, desc: "Books/Other"}
+    - {id: 7060, cat: Books/Foreign, desc: "Books/Foreign"}
+    - {id: 8000, cat: Other, desc: "Other"}
+    - {id: 8010, cat: Other/Misc, desc: "Other/Misc"}
+    - {id: 8020, cat: Other/Hashed, desc: "Other/Hashed"}
+
+  modes:
+    search: [q]
+    tv-search: [q, season, ep]
+    movie-search: [q]
+    music-search: [q, artist, album]
+    book-search: [q, author, title]
+
+settings:
+  - name: info
+    type: info
+    label: About Magnetissimo
+    default: "<a href=\"https://github.com/sergiotapia/magnetissimo\" target=\"_blank\">https://github.com/sergiotapia/magnetissimo</a>"
+search:
+  paths:
+    - path: api
+      response:
+        type: xml
+  inputs:
+    t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
+    q: "{{ .Keywords }}"
+    cat: "{{ join .Categories \",\" }}"
+    season: "{{ .Query.Season }}"
+    ep: "{{ .Query.Ep }}"
+    artist: "{{ .Query.Artist }}"
+    album: "{{ .Query.Album }}"
+    author: "{{ .Query.Author }}"
+    title: "{{ .Query.Title }}"
+    limit: 100
+
+  rows:
+    selector: rss > channel > item
+
+  fields:
+    category:
+      selector: category
+    title:
+      selector: title
+    details:
+      selector: comments
+    magnet:
+      selector: enclosure
+      attribute: url
+    infohash:
+      selector: "[name=infohash]"
+      attribute: value
+    date:
+      # Wed, 25 Nov 2026 03:55:02 +0000
+      selector: pubDate
+      filters:
+        - name: dateparse
+          args: "ddd, dd MMM yyyy HH:mm:ss zzz"
+    size:
+      selector: size
+    seeders:
+      selector: "[name=seeders]"
+      attribute: value
+    leechers:
+      selector: "[name=leechers]"
+      attribute: value
+    downloadvolumefactor:
+      text: 0
+    uploadvolumefactor:
+      text: 1
+# torznab xml
