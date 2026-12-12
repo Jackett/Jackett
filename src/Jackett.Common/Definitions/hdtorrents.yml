@@ -125,7 +125,7 @@ search:
       args: ["\\)", "%29"]
 
   rows:
-    selector: "table.mainblockcontenttt > tbody > tr:has(td.mainblockcontent):not(:first-of-type){{ if .Config.freeleech }}:has(img[src=\"images/sign_free.png\"]){{ else }}{{ end }}"
+    selector: "table.mainblockcontenttt > tbody > tr:has(td.mainblockcontent):has(td:nth-child(7)):not(:first-of-type){{ if .Config.freeleech }}:has(img[src=\"images/sign_free.png\"]){{ else }}{{ end }}"
 
   fields:
     _has_freeleech:
