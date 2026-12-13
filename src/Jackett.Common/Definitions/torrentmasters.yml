@@ -6,9 +6,10 @@ language: hu-HU
 type: semi-private
 encoding: UTF-8
 links:
-  - https://torrentmasters.org/
+  - https://torrentmasters.pro/
 legacylinks:
   - https://torrentmasters.info/
+  - https://torrentmasters.org/
 
 caps:
   categorymappings:
