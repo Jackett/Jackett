@@ -94,8 +94,6 @@ search:
   rows:
     selector: table.torrents > tbody > tr:has(table.torrentname)
 
-  # scope positional selectors to td.rowfollow so they don't match the
-  # td.embedded cells of the nested table.torrentname in the title column
   fields:
     category:
       selector: td.rowfollow:nth-child(1)
@@ -141,7 +139,6 @@ search:
     poster:
       selector: img[id^="attach"]
       attribute: src
-      optional: true
       filters:
         - name: prepend
           args: "https://images.weserv.nl/?url={{ .Config.sitelink }}" # for display on dashboard
