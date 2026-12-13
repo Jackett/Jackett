@@ -28,8 +28,16 @@ caps:
 #    - {id: 42, cat: Other, desc: "Фанфики по аниме"}
 #    - {id: 43, cat: Other, desc: "Отзывы, просьбы, предложения, техника"}
     - {id: 52, cat: TV/Anime, desc: "Альтернативные части"}
+    - {id: 81, cat: TV/Anime, desc: "Архив (для сохранения)"}
 #    - {id: 49, cat: Other, desc: "Форум"}
 #    - {id: 50, cat: Other, desc: "Аниме. Форум. Обсуждение"}
+#    - {id: 80, cat: Other, desc: "Личные страницы"}
+#    - {id: 83, cat: Other, desc: "Ресурсы аниме"}
+    - {id: 84, cat: Other, desc: "Информация (инфосайты)"}
+    - {id: 85, cat: Other, desc: "Озвучка (русская)"}
+    - {id: 86, cat: Other, desc: "Субтитры (русские)"}
+    - {id: 87, cat: Other, desc: "Раздача аниме"}
+    - {id: 88, cat: Other, desc: "Информация (общая)"}
 
   modes:
     search: [q]
