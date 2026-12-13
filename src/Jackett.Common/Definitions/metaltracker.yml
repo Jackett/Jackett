@@ -65,7 +65,10 @@ search:
     - path: torrents/search.html
       method: post
   inputs:
-    "SearchTorrentsForm[nameTorrent]": "{{ if or (.Query.Artist) (.Query.Album) }}{{ or (.Query.Artist) (.Query.Album) }}{{ else }}{{ .Keywords }}{{ end }}"
+    # the site does a substring match on "band album", so send both when we have them
+    "SearchTorrentsForm[nameTorrent]": "{{ .Query.Artist }}{{ if and (.Query.Artist) (.Query.Album) }} {{ else }}{{ end }}{{ .Query.Album }}{{ if or (.Query.Artist) (.Query.Album) }}{{ else }}{{ .Keywords }}{{ end }}"
+    # 1 = match the band name only, used for artist-only searches
+    "SearchTorrentsForm[exactName]": "{{ if or (.Query.Album) (.Keywords) }}0{{ else }}1{{ end }}"
     "SearchTorrentsForm[sort]": "{{ .Config.sort }}"
     "SearchTorrentsForm[sortType]": "{{ .Config.type }}"
     go-search: Search
