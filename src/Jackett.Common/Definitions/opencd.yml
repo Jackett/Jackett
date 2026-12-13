@@ -96,7 +96,7 @@ search:
 
   fields:
     category:
-      selector: td:nth-child(1)
+      selector: td.rowfollow:nth-child(1)
       attribute: title
       case:
         td[title="华语流行"]: 2
@@ -128,9 +128,14 @@ search:
     details:
       selector: a[href*="details.php?id="]
       attribute: href
-    download:
-      selector: a[href^="download.php?id="]
+    _id:
+      selector: a[href*="details.php?id="]
       attribute: href
+      filters:
+        - name: querystring
+          args: id
+    download:
+      text: "download.php?id={{ .Result._id }}"
     poster:
       selector: img[id^="attach"]
       attribute: src
@@ -141,7 +146,7 @@ search:
           args: "&w=180&h=270" # for display on dashboard
     date_elapsed:
       # time type: time elapsed (default)
-      selector: td:nth-child(6) > span[title]
+      selector: td.rowfollow:nth-child(4) > span[title]
       attribute: title
       optional: true
       filters:
@@ -151,9 +156,12 @@ search:
           args: "yyyy-MM-dd HH:mm:ss zzz"
     date_added:
       # time added
-      selector: td:nth-child(6):not(:has(span))
+      selector: td.rowfollow:nth-child(4):not(:has(span))
       optional: true
       filters:
+        # handles both "yyyy-MM-dd HH:mm:ss" and "yyyy-MM-dd<br>HH:mm:ss"
+        - name: re_replace
+          args: ["\\s+", ""]
         - name: append
           args: " +08:00" # CST
         - name: dateparse
@@ -161,13 +169,13 @@ search:
     date:
       text: "{{ if or .Result.date_elapsed .Result.date_added }}{{ or .Result.date_elapsed .Result.date_added }}{{ else }}now{{ end }}"
     size:
-      selector: td:nth-child(7)
+      selector: td.rowfollow:nth-child(5)
     seeders:
-      selector: td:nth-child(8)
+      selector: td.rowfollow:nth-child(6)
     leechers:
-      selector: td:nth-child(9)
+      selector: td.rowfollow:nth-child(7)
     grabs:
-      selector: td:nth-child(10)
+      selector: td.rowfollow:nth-child(8)
     downloadvolumefactor:
       case:
         img.pro_free: 0
@@ -187,7 +195,4 @@ search:
     minimumseedtime:
       # 36 hours (as seconds = 36 x 60 x 60)
       text: 129600
-    description:
-      selector: td:nth-child(3)
-      remove: a, b, font, img, span
 # NexusPHP Standard v1.5 Beta 4 (customised)
