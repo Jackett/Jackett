@@ -184,6 +184,7 @@ caps:
     - {id: 2191, cat: PC/ISO, desc: "Live Raizo"}
     - {id: 316, cat: PC/ISO, desc: "Livecd"}
     - {id: 1218, cat: PC/ISO, desc: "Lubuntu"}
+    - {id: 61, cat: PC/ISO, desc: "Lunar Linux"}
     - {id: 2068, cat: PC/ISO, desc: "LXLE"}
     - {id: 41, cat: PC/ISO, desc: "Lyra OS"}
     - {id: 2296, cat: PC/ISO, desc: "Mabox Linux"}
