@@ -41,13 +41,13 @@ caps:
   allowtvsearchimdb: true
 
 settings:
-  - name: info_key
-    type: info
-    label: API Auth Key
-    default: "Create an AuthKey under 个人中心 → 安全设置 → API Auth Key. Enter the entire key in the Password field below. Do not enter your account password."
   - name: apikey
     type: password
     label: API Key
+  - name: info_key
+    type: info
+    label: Info API Auth Key
+    default: "Create an AuthKey under 个人中心 → 安全设置 → API Auth Key. Enter the entire key in the Password field below. Do not enter your account password."
   - name: searchfreeleechonly
     type: checkbox
     label: Search freeleech only
@@ -57,7 +57,7 @@ login:
   path: openApi/torznab/api
   method: get
   inputs:
-    apikey: "{{ .Config.password }}"
+    apikey: "{{ .Config.apikey }}"
     t: caps
 
 search:
@@ -67,7 +67,7 @@ search:
         type: xml
 
   inputs:
-    apikey: "{{ .Config.password }}"
+    apikey: "{{ .Config.apikey }}"
     t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
     # Send season separately to avoid appending Sxx to the title.
     q: "{{ .Query.Q }}"
