@@ -39,9 +39,17 @@ namespace Jackett.Test.Common.Indexers
             }
         }
 
+        private sealed class TestIndexer : YemaPT
+        {
+            public TestIndexer(Client client)
+                : base(null, client, LogManager.GetCurrentClassLogger(), null, new TestCacheService()) { }
+
+            public override void SaveConfig() { }
+        }
+
         private static YemaPT Create(Client client, bool free = false)
         {
-            var indexer = new YemaPT(null, client, LogManager.GetCurrentClassLogger(), null, new TestCacheService());
+            var indexer = new TestIndexer(client);
             indexer.LoadValuesFromJson(JArray.FromObject(new[]
             {
                 new { id = "apikey", value = "test-key" },
@@ -50,79 +58,157 @@ namespace Jackett.Test.Common.Indexers
             return indexer;
         }
 
-        private static object Item(int id, string promotion = "free", string end = "2099-01-01 00:00:00", int categoryId = 4) => new
-        {
-            id,
-            categoryId,
-            showName = $"Example {id}",
-            listingTime = "2026-01-02 08:00:00",
-            fileSize = 5000000000L,
-            seedNum = 5,
-            leechNum = 3,
-            downloadPromotion = promotion,
-            downloadPromotionEndTime = end,
-            uploadPromotion = "double_upload",
-            uploadPromotionEndTime = "2099-01-01T00:00:00Z"
-        };
+        private const string Caps = @"<caps><limits max='100' default='50'/><searching>
+            <search available='yes' supportedParams='q,tag'/>
+            <movie-search available='yes' supportedParams='q,imdbid,tmdbid,year,tag'/>
+            <tv-search available='yes' supportedParams='q,season,imdbid,tmdbid,year,tag'/>
+            <audio-search available='yes' supportedParams='q,tag'/>
+            <book-search available='yes' supportedParams='q,tag'/></searching>
+            <categories><category id='2000' name='Movies'><subcat id='2045' name='Movies/UHD'/></category>
+            <category id='5000' name='TV'/><category id='100099' name='Local'/></categories>
+            <tags><tag name='freeleech'/></tags></caps>";
+
+        private static string Rss(string items) =>
+            $"<rss xmlns:torznab='http://torznab.com/schemas/2015/feed'><channel>{items}</channel></rss>";
+
+        private static string Item(int id, string factor = "0") => $@"<item>
+            <title>Example &amp; {id}</title><description>说明</description>
+            <pubDate>Fri, 02 Jan 2026 08:00:00 +0800</pubDate><size>5000000000</size>
+            <link>https://example.invalid/download?token=temporary</link>
+            <category>2000</category><category>2045</category>
+            <torznab:attr name='category' value='2045'/><torznab:attr name='category' value='100099'/>
+            <torznab:attr name='torrentid' value='{id}'/><torznab:attr name='imdbid' value='tt0012345'/>
+            <torznab:attr name='tmdbid' value='456'/><torznab:attr name='year' value='2020'/>
+            <torznab:attr name='seeders' value='5'/><torznab:attr name='peers' value='8'/>
+            <torznab:attr name='grabs' value='9'/><torznab:attr name='files' value='3'/>
+            <torznab:attr name='downloadvolumefactor' value='{factor}'/>
+            <torznab:attr name='uploadvolumefactor' value='2'/></item>";
 
         private static string Success(object data) => JsonConvert.SerializeObject(new { success = true, data });
 
         [Test]
-        public async Task SearchUsesAuthKeyAndMapsActivePromotions()
+        public async Task ConfigurationValidatesBothApisAndEscapesTheKeyOnce()
         {
             var client = new Client();
-            client.Responses.Enqueue(Success(new[] { Item(7), Item(8, "free", "2000-01-01 00:00:00") }));
-            var result = await Create(client, true).ResultsForQuery(new TorznabQuery
-            {
-                QueryType = "search",
-                SearchTerm = "电影",
-                Categories = new[] { 100004 }
-            }, false);
+            client.Responses.Enqueue(Success(new { id = 1 }));
+            client.Responses.Enqueue(Caps);
+            var indexer = new TestIndexer(client);
+            await indexer.ApplyConfiguration(JArray.FromObject(new[] { new { id = "apikey", value = "a+/=" } }));
+            indexer.IsConfigured.Should().BeTrue();
+            client.Requests[0].Url.Should().EndWith("/openApi/user/fetchBasicInfo.json");
+            client.Requests[0].Headers["Authorization"].Should().Be("a+/=");
+            client.Requests[1].Url.Should().EndWith("apikey=a%2B%2F%3D&t=caps");
+        }
 
-            var request = client.Requests.Single();
-            request.Type.Should().Be(RequestType.POST);
-            request.Url.Should().Be("https://www.yemapt.org/openApi/torrent/fetchOpenTorrentList.json");
-            request.Headers["Authorization"].Should().Be("test-key");
-            var body = JObject.Parse(request.RawBody);
-            body.Value<string>("keyword").Should().Be("电影");
-            body.Value<int>("categoryId").Should().Be(4);
-            body.Value<string>("downloadPromotionType").Should().Be("free");
-            var release = result.Releases.Single();
-            release.Category.Should().Contain(2000);
+        [TestCase("torznab")]
+        [TestCase("openapi")]
+        public void RedactsSignedCredentialsInResponses(string purpose)
+        {
+            var signature = new string('a', 43);
+            var token = $"2.{purpose}.1.2.3.4.5.6.{signature}";
+            var message = Success(token) + $" <link>https://example.org/?token={token}</link>";
+            Jackett.Common.Utils.Logging.CleanseLogMessage.Cleanse(message).Should().NotContain(signature);
+        }
+
+        [Test]
+        public async Task ReadsCapsAndUsesServerFilteringAndPaging()
+        {
+            var client = new Client();
+            client.Responses.Enqueue(Caps);
+            client.Responses.Enqueue(Rss(Item(7) + Item(8, "0.5") + Item(9)));
+            var indexer = Create(client, true);
+            var result = await indexer.ResultsForQuery(new TorznabQuery
+            {
+                QueryType = "movie",
+                SearchTerm = "中文 +",
+                ImdbID = "tt0012345",
+                TmdbID = 456,
+                Year = 2020,
+                Categories = new[] { 2045, 100099 },
+                Limit = 500,
+                Offset = 123
+            }, false);
+            client.Requests.Should().HaveCount(2);
+            client.Requests.First().Url.Should().EndWith("apikey=test-key&t=caps");
+            var search = client.Requests.Last();
+            search.Type.Should().Be(RequestType.GET);
+            (search.Headers?.ContainsKey("Authorization") ?? false).Should().BeFalse();
+            var args = System.Web.HttpUtility.ParseQueryString(new Uri(search.Url).Query);
+            args["t"].Should().Be("movie");
+            args["q"].Should().Be("中文 +");
+            args["imdbid"].Should().Be("tt0012345");
+            args["tmdbid"].Should().Be("456");
+            args["year"].Should().Be("2020");
+            args["cat"].Should().Be("2045,100099");
+            args["tag"].Should().Be("freeleech");
+            args["limit"].Should().Be("100");
+            args["offset"].Should().Be("123");
+            result.Releases.Should().HaveCount(2);
+            var release = result.Releases.First();
+            release.Title.Should().Be("Example & 7");
+            release.Category.Should().Equal(2000, 2045, 100099);
+            release.Imdb.Should().Be(12345);
+            release.TMDb.Should().Be(456);
+            release.Year.Should().Be(2020);
+            release.Seeders.Should().Be(5);
+            release.Peers.Should().Be(8);
+            release.Files.Should().Be(3);
+            release.Grabs.Should().Be(9);
             release.DownloadVolumeFactor.Should().Be(0);
             release.UploadVolumeFactor.Should().Be(2);
             release.PublishDate.ToUniversalTime().Should().Be(new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
             release.Size.Should().Be(5000000000L);
-            release.Peers.Should().Be(8);
-            release.Details.AbsoluteUri.Should().Be("https://www.yemapt.org/#/torrent/detail/7");
-        }
-
-        [TestCase(0, 2)]
-        [TestCase(1, 4)]
-        public async Task GroupedSearchPaginatesMatchingCategoriesOnly(int offset, int expectedId)
-        {
-            var client = new Client();
-            client.Responses.Enqueue(Success(new[] { Item(1), Item(2, categoryId: 5), Item(3), Item(4, categoryId: 15) }));
-            var result = await Create(client).ResultsForQuery(new TorznabQuery
-            {
-                QueryType = "tvsearch",
-                Categories = new[] { 5000 },
-                Offset = offset,
-                Limit = 1
-            }, false);
-            result.Releases.Single().Title.Should().Be($"Example {expectedId}");
+            release.Guid.Should().Be(release.Link);
+            release.Link.Query.Should().Be("?id=7");
         }
 
         [Test]
-        public async Task LatestResultsSpanPageBoundary()
+        public async Task SendsSeasonZeroAndReusesCapabilitiesWithoutAdvertisingEpisodes()
         {
             var client = new Client();
-            client.Responses.Enqueue(Success(Enumerable.Range(1, 40).Select(i => Item(i))));
-            client.Responses.Enqueue(Success(new[] { Item(41, "half") }));
-            var result = await Create(client).ResultsForQuery(new TorznabQuery { QueryType = "search", Offset = 39, Limit = 2 }, false);
-            result.Releases.Select(r => r.Title).Should().Equal("Example 40", "Example 41");
-            result.Releases.Last().DownloadVolumeFactor.Should().Be(0.5);
-            client.Requests.Select(r => (int)JObject.Parse(r.RawBody)["pageParam"]["current"]).Should().Equal(1, 2);
+            client.Responses.Enqueue(Caps);
+            client.Responses.Enqueue(Rss(""));
+            client.Responses.Enqueue(Rss(""));
+            var indexer = Create(client);
+            await indexer.ResultsForQuery(new TorznabQuery { QueryType = "tvsearch", Season = 0, SearchTerm = "Example" }, false);
+            client.Requests.Last().Url.Should().Contain("t=tvsearch").And.Contain("season=0").And.Contain("q=Example&").And.Contain("limit=50");
+            indexer.TorznabCaps.TvSearchParams.Should().Contain(TvSearchParam.Season).And.NotContain(TvSearchParam.Ep);
+            await indexer.ResultsForQuery(new TorznabQuery { QueryType = "tvsearch", Episode = "1" }, false);
+            await indexer.ResultsForQuery(new TorznabQuery { QueryType = "search", Offset = 50 }, false);
+            client.Requests.Should().HaveCount(3);
+        }
+
+        [Test]
+        public async Task FallsBackToLocalCommentsOnlyAndSkipsMalformedItems()
+        {
+            var client = new Client();
+            client.Responses.Enqueue(Caps);
+            var legacy = Item(7, "0.5").Replace("<torznab:attr name='torrentid' value='7'/>",
+                "<comments>https://www.yemapt.org/#/torrent/detail/7</comments>");
+            client.Responses.Enqueue(Rss(legacy + legacy.Replace("www.yemapt.org", "example.invalid") + Item(0) + "<item/>"));
+            var result = await Create(client).ResultsForQuery(new TorznabQuery { QueryType = "search" }, false);
+            result.Releases.Single().DownloadVolumeFactor.Should().Be(0.5);
+        }
+
+        [Test]
+        public void FreeOnlyRequiresAdvertisedTag()
+        {
+            var client = new Client();
+            client.Responses.Enqueue(Caps.Replace("freeleech", "internal"));
+            Assert.CatchAsync<Exception>(() => Create(client, true).ResultsForQuery(new TorznabQuery { QueryType = "search" }, false))
+                .Message.Should().Contain("freeleech");
+            client.Requests.Should().HaveCount(1);
+        }
+
+        [TestCase("<error code='100' description='secret'/>", "100")]
+        [TestCase("<!DOCTYPE caps><caps/>", "XML")]
+        [TestCase("{\"success\":false,\"errorCode\":403}", "403")]
+        public void RejectsErrorsAndUnsafeXml(string response, string expected)
+        {
+            var client = new Client();
+            client.Responses.Enqueue(response);
+            Assert.CatchAsync<Exception>(() => Create(client).ResultsForQuery(new TorznabQuery { QueryType = "search" }, false))
+                .Message.Should().Contain(expected).And.NotContain("secret").And.NotContain("test-key");
         }
 
         [Test]
@@ -130,7 +216,8 @@ namespace Jackett.Test.Common.Indexers
         {
             var client = new Client();
             var indexer = Create(client);
-            client.Responses.Enqueue(Success(new[] { Item(42) }));
+            client.Responses.Enqueue(Caps);
+            client.Responses.Enqueue(Rss(Item(42)));
             var result = await indexer.ResultsForQuery(new TorznabQuery { QueryType = "search" }, false);
             var link = result.Releases.Single().Link;
             foreach (var suffix in new[] { "A", "B" })
@@ -159,25 +246,18 @@ namespace Jackett.Test.Common.Indexers
         public void RejectsMissingKeyBeforeSendingRequests()
         {
             var client = new Client();
-            var indexer = new YemaPT(null, client, LogManager.GetCurrentClassLogger(), null, new TestCacheService());
+            var indexer = new TestIndexer(client);
             Assert.CatchAsync<Exception>(() => indexer.ApplyConfiguration(null)).Message.Should().Contain("Missing");
             client.Requests.Should().BeEmpty();
         }
 
         [Test]
-        public async Task MovieSearchUsesSiteCategoryAndIgnoresExpiredDiscount()
+        public void TorznabRateLimitPreservesRetryAfter()
         {
-            var client = new Client();
-            client.Responses.Enqueue(Success(new[] { Item(8, "half", "2020-01-01T00:00:00Z") }));
-            var result = await Create(client).ResultsForQuery(new TorznabQuery
-            {
-                QueryType = "movie",
-                Categories = new[] { 2000 },
-                SearchTerm = "Example"
-            }, false);
-
-            JObject.Parse(client.Requests.Single().RawBody).Value<int>("categoryId").Should().Be(4);
-            result.Releases.Single().DownloadVolumeFactor.Should().Be(1);
+            var client = new Client { Status = (System.Net.HttpStatusCode)429 };
+            client.Responses.Enqueue("<error code='500'/>");
+            Assert.ThrowsAsync<TooManyRequestsException>(() => Create(client).ResultsForQuery(new TorznabQuery { QueryType = "search" }, false))
+                .RetryAfter.Should().Be(TimeSpan.FromMinutes(1));
         }
 
         [Test]

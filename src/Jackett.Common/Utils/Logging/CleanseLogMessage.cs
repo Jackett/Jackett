@@ -9,6 +9,8 @@ namespace Jackett.Common.Utils.Logging
     {
         private static readonly Regex[] _CleansingRules =
         {
+            // YemaPT signed download credentials can also appear in JSON and RSS response bodies.
+            new Regex(@"(?<secret>\b2\.(?:openapi|torznab)\.(?:[0-9]+\.){6}[A-Za-z0-9_-]{43})", RegexOptions.Compiled),
             // Url
             new Regex(@"(?<=[?&: ;])(apikey|api_key|(?:(?:access|api)[-_]?)?token|pass(?:key|wd)?|auth|authkey|rsskey|user|u?id|api|[a-z_]*apikey|account|pwd)=(?<secret>[^&=""]+?)(?=[ ""&=]|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
             new Regex(@"(?<=[?& ;])[^=]*?(_?(?<!use|get_)token|username|passwo?rd)=(?<secret>[^&=]+?)(?= |&|$|;)", RegexOptions.Compiled | RegexOptions.IgnoreCase),

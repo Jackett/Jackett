@@ -1,8 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
+using System.Xml.Linq;
 using Jackett.Common.Exceptions;
 using Jackett.Common.Models;
 using Jackett.Common.Models.IndexerConfig.Bespoke;
@@ -23,160 +28,277 @@ namespace Jackett.Common.Indexers.Definitions
         public override string Language => "zh-CN";
         public override string Type => "private";
         public override bool SupportsPagination => true;
-        private const int MaxPageSize = 40;
-        public override int PageSize => MaxPageSize;
-        public override TorznabCapabilities TorznabCaps { get; protected set; } = SetCapabilities();
-
+        public override int PageSize => TorznabCaps.LimitsMax ?? 100;
+        public override TorznabCapabilities TorznabCaps { get; protected set; } = InitialCapabilities();
         private ConfigurationDataYemaPT Settings => (ConfigurationDataYemaPT)configData;
+        private readonly SemaphoreSlim capsLock = new SemaphoreSlim(1, 1);
+        private DateTime refreshAt;
+        private bool freeleechAvailable;
+        private static readonly XNamespace Torznab = "http://torznab.com/schemas/2015/feed";
 
         public YemaPT(IIndexerConfigurationService configService, WebClient client, Logger logger, IProtectionService p, ICacheService cs)
             : base(configService, client, logger, new ConfigurationDataYemaPT(), p, cs)
         {
         }
 
-        private static TorznabCapabilities SetCapabilities()
+        // No network access during startup. Replace these standard categories on the first query.
+        private static TorznabCapabilities InitialCapabilities(bool fallback = true)
         {
             var caps = new TorznabCapabilities
             {
-                LimitsDefault = MaxPageSize,
-                LimitsMax = MaxPageSize,
-                TvSearchParams = { TvSearchParam.Q, TvSearchParam.Season, TvSearchParam.Ep },
-                MovieSearchParams = { MovieSearchParam.Q },
+                LimitsDefault = 50,
+                LimitsMax = 100,
+                TvSearchParams = { TvSearchParam.Q, TvSearchParam.Season, TvSearchParam.ImdbId, TvSearchParam.TmdbId, TvSearchParam.Year },
+                MovieSearchParams = { MovieSearchParam.Q, MovieSearchParam.ImdbId, MovieSearchParam.TmdbId, MovieSearchParam.Year },
                 MusicSearchParams = { MusicSearchParam.Q },
                 BookSearchParams = { BookSearchParam.Q }
             };
-            caps.Categories.AddCategoryMapping(3, TorznabCatType.PC, "软件");
-            caps.Categories.AddCategoryMapping(4, TorznabCatType.Movies, "电影");
-            caps.Categories.AddCategoryMapping(5, TorznabCatType.TV, "剧集");
-            caps.Categories.AddCategoryMapping(6, TorznabCatType.TV, "短剧");
-            caps.Categories.AddCategoryMapping(8, TorznabCatType.Audio, "音乐");
-            caps.Categories.AddCategoryMapping(9, TorznabCatType.AudioAudiobook, "广播剧");
-            caps.Categories.AddCategoryMapping(10, TorznabCatType.PCGames, "游戏");
-            caps.Categories.AddCategoryMapping(12, TorznabCatType.Books, "书籍");
-            caps.Categories.AddCategoryMapping(13, TorznabCatType.TV, "综艺");
-            caps.Categories.AddCategoryMapping(14, TorznabCatType.TVAnime, "动漫");
-            caps.Categories.AddCategoryMapping(15, TorznabCatType.TVDocumentary, "纪录片");
-            caps.Categories.AddCategoryMapping(16, TorznabCatType.AudioVideo, "MV/演唱会");
-            caps.Categories.AddCategoryMapping(17, TorznabCatType.TVSport, "体育");
-            caps.Categories.AddCategoryMapping(19, TorznabCatType.Books, "教育书籍");
-            caps.Categories.AddCategoryMapping(20, TorznabCatType.Audio, "教育音频");
-            caps.Categories.AddCategoryMapping(21, TorznabCatType.Other, "教育视频");
-            caps.Categories.AddCategoryMapping(22, TorznabCatType.Other, "其他");
+            if (!fallback)
+                return caps;
+            foreach (var cat in new[] { TorznabCatType.Movies, TorznabCatType.Audio, TorznabCatType.PC, TorznabCatType.TV, TorznabCatType.Books, TorznabCatType.Other })
+                caps.Categories.AddCategoryMapping(cat.ID, cat.CopyWithoutSubCategories());
             return caps;
         }
 
         public override async Task<IndexerConfigurationStatus> ApplyConfiguration(JToken configJson)
         {
             LoadValuesFromJson(configJson);
-            await PerformQuery(new TorznabQuery { Limit = 1 });
+            refreshAt = DateTime.MinValue;
+            await PostAsync<JObject>("user/fetchBasicInfo.json");
+            await EnsureCapabilities();
             await ConfigureIfOK(string.Empty, true, null);
             return IndexerConfigurationStatus.Completed;
         }
 
-        private async Task<T> PostAsync<T>(string path, object body = null) where T : class
+        private string ApiKey => !string.IsNullOrWhiteSpace(Settings.ApiKey.Value)
+            ? Settings.ApiKey.Value.Trim() : throw new Exception("Missing YemaPT API Auth Key.");
+
+        private static void CheckResponse(WebResult response)
         {
-            if (string.IsNullOrWhiteSpace(Settings.ApiKey.Value))
-                throw new Exception("Missing YemaPT API Auth Key.");
-
-            var response = await RequestWithCookiesAsync($"{SiteLink}openApi/torrent/{path}",
-                method: RequestType.POST,
-                rawbody: body == null ? null : JsonConvert.SerializeObject(body, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore }),
-                headers: new Dictionary<string, string>
-                {
-                    { "Authorization", Settings.ApiKey.Value.Trim() },
-                    { "Content-Type", "application/json" }
-                });
-
             if ((int)response.Status == 429)
                 throw new TooManyRequestsException("YemaPT request limit reached.", response);
+            if (response.HasHttpServerError)
+                throw new HttpRequestException($"YemaPT returned HTTP {(int)response.Status}.");
             if (response.HasHttpError || response.IsRedirect)
-                throw new Exception($"YemaPT returned HTTP {(int)response.Status}. Check your API Auth Key.");
+                throw new Exception($"YemaPT returned HTTP {(int)response.Status}. Check your API Auth Key and request parameters.");
+        }
 
-            var result = JsonConvert.DeserializeObject<ApiResult<T>>(response.ContentString);
-            if (result?.Success != true || result.Data == null)
-                throw new Exception($"YemaPT API error {result?.ErrorCode}. Check your API Auth Key and permissions.");
-            return result.Data;
+        private static T ReadJson<T>(string content) where T : class
+        {
+            try
+            {
+                var result = JsonConvert.DeserializeObject<ApiResult<T>>(content);
+                if (result?.Success != true || result.Data == null)
+                    throw new Exception($"YemaPT API error {result?.ErrorCode}. Check your API Auth Key and permissions.");
+                return result.Data;
+            }
+            catch (JsonException)
+            {
+                throw new Exception("Invalid YemaPT JSON response.");
+            }
+        }
+
+        private async Task<T> PostAsync<T>(string path) where T : class
+        {
+            var response = await RequestWithCookiesAsync($"{SiteLink}openApi/{path}", method: RequestType.POST,
+                headers: new Dictionary<string, string> { { "Authorization", ApiKey }, { "Content-Type", "application/json" } });
+            CheckResponse(response);
+            return ReadJson<T>(response.ContentString);
+        }
+
+        private async Task<XElement> GetTorznab(string type, Dictionary<string, string> parameters = null)
+        {
+            var url = $"{SiteLink}openApi/torznab/api?apikey={Uri.EscapeDataString(ApiKey)}&t={type}";
+            if (parameters != null)
+                url += string.Concat(parameters.Select(p => $"&{p.Key}={Uri.EscapeDataString(p.Value)}"));
+            var response = await RequestWithCookiesAsync(url);
+            var content = response.ContentString?.TrimStart() ?? "";
+            var protocolError = ((int)response.Status == 400 || (int)response.Status == 401) &&
+                content.StartsWith("<error", StringComparison.Ordinal);
+            if (!protocolError)
+                CheckResponse(response);
+            if (content.StartsWith("{", StringComparison.Ordinal))
+            {
+                ReadJson<JToken>(content);
+                throw new Exception("Expected YemaPT Torznab XML.");
+            }
+
+            XElement root;
+            try
+            {
+                using var input = new StringReader(content);
+                using var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+                root = XElement.Load(reader);
+            }
+            catch (XmlException)
+            {
+                throw new Exception("Invalid YemaPT Torznab XML.");
+            }
+            if (root.Name == "error")
+            {
+                var code = Number((string)root.Attribute("code"));
+                if (code == 500)
+                    throw new TooManyRequestsException("YemaPT request limit reached.", response);
+                throw new Exception($"YemaPT Torznab error {code}. Check your API Auth Key and request parameters.");
+            }
+            return root;
+        }
+
+        private async Task EnsureCapabilities()
+        {
+            await capsLock.WaitAsync();
+            try
+            {
+                if (DateTime.UtcNow >= refreshAt)
+                {
+                    try
+                    {
+                        ReadCapabilities(await GetTorznab("caps"));
+                        refreshAt = DateTime.UtcNow.AddDays(1);
+                    }
+                    catch (HttpRequestException) when (refreshAt != DateTime.MinValue)
+                    {
+                        // Retain the last successful snapshot during a temporary outage.
+                        refreshAt = DateTime.UtcNow.AddMinutes(5);
+                    }
+                }
+                if (Settings.FreeleechOnly.Value && !freeleechAvailable)
+                    throw new Exception("YemaPT does not advertise the freeleech tag. Disable 'Search freeleech only' or upgrade the tracker.");
+            }
+            finally
+            {
+                capsLock.Release();
+            }
+        }
+
+        private void ReadCapabilities(XElement root)
+        {
+            var searching = root.Element("searching");
+            string[] Params(string name)
+            {
+                var node = searching?.Element(name);
+                return (string)node?.Attribute("available") == "yes"
+                    ? ((string)node.Attribute("supportedParams") ?? "").Split(',') : Array.Empty<string>();
+            }
+            var caps = InitialCapabilities(fallback: false);
+            caps.SearchAvailable = Params("search").Contains("q");
+            caps.LimitsMax = (int?)root.Element("limits")?.Attribute("max");
+            caps.LimitsDefault = (int?)root.Element("limits")?.Attribute("default");
+            if (root.Name != "caps" || !caps.SearchAvailable || !(caps.LimitsDefault > 0 && caps.LimitsMax >= caps.LimitsDefault))
+                throw new Exception("Invalid YemaPT Torznab capabilities.");
+
+            var tv = Params("tv-search");
+            var movie = Params("movie-search");
+            caps.TvSearchParams.RemoveAll(p => !tv.Contains(p.ToString(), StringComparer.OrdinalIgnoreCase));
+            caps.MovieSearchParams.RemoveAll(p => !movie.Contains(p.ToString(), StringComparer.OrdinalIgnoreCase));
+            if (!Params("audio-search").Contains("q"))
+                caps.MusicSearchParams.Clear();
+            if (!Params("book-search").Contains("q"))
+                caps.BookSearchParams.Clear();
+            foreach (var node in root.Element("categories")?.Descendants() ?? Enumerable.Empty<XElement>())
+            {
+                if ((node.Name == "category" || node.Name == "subcat") && int.TryParse((string)node.Attribute("id"), out var id) && id > 0)
+                    caps.Categories.AddCategoryMapping(id, new TorznabCategory(id, (string)node.Attribute("name") ?? id.ToString(CultureInfo.InvariantCulture)));
+            }
+            if (!caps.Categories.GetTorznabCategoryList().Any())
+                throw new Exception("YemaPT returned no Torznab categories.");
+            freeleechAvailable = Params("search").Contains("tag") &&
+                root.Element("tags")?.Elements("tag").Any(t => (string)t.Attribute("name") == "freeleech") == true;
+            TorznabCaps = caps;
+        }
+
+        public override async Task<IndexerResult> ResultsForQuery(TorznabQuery query, bool isMetaIndexer)
+        {
+            if (!string.IsNullOrWhiteSpace(query.Episode) || query.Offset < 0)
+                return new IndexerResult(this, Array.Empty<ReleaseInfo>(), 0, false);
+            await EnsureCapabilities();
+            return await base.ResultsForQuery(query, isMetaIndexer);
         }
 
         protected override async Task<IEnumerable<ReleaseInfo>> PerformQuery(TorznabQuery query)
         {
-            var keyword = query.GetQueryString();
-            if (keyword.Length >= 128 || query.Offset < 0 || query.Offset >= PageSize * 1000)
-                return Array.Empty<ReleaseInfo>();
-
-            var categories = MapTorznabCapsToTrackers(query);
-            var releases = new List<ReleaseInfo>();
-            // OpenAPI accepts only one category. For grouped searches count matching rows
-            // before applying offset and limit. Bound the scan to protect the user's quota.
-            var grouped = categories.Count > 1;
-            var skip = grouped ? query.Offset : query.Offset % PageSize;
-            var firstPage = grouped ? 1 : query.Offset / PageSize + 1;
-            var lastPage = grouped ? 5 : 1000;
-            var limit = query.Limit > 0 ? Math.Min(PageSize, query.Limit) : PageSize;
-            for (var page = firstPage; page <= lastPage; page++)
+            var type = query.IsTVSearch ? "tvsearch" : query.IsMovieSearch ? "movie" :
+                query.IsMusicSearch ? "music" : query.IsBookSearch ? "book" : "search";
+            var args = new Dictionary<string, string>
             {
-                var torrents = await PostAsync<List<Torrent>>("fetchOpenTorrentList.json", new
-                {
-                    keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword,
-                    categoryId = categories.Count == 1 ? int.Parse(categories[0], CultureInfo.InvariantCulture) : (int?)null,
-                    downloadPromotionType = Settings.FreeleechOnly.Value ? "free" : null,
-                    pageParam = new { current = page, pageSize = PageSize },
-                    sorter = new { field = "listingTime", order = "descend" }
-                });
-
-                foreach (var torrent in torrents)
-                {
-                    if (grouped && !categories.Contains(torrent.CategoryId.ToString(CultureInfo.InvariantCulture)))
-                        continue;
-                    if (skip > 0)
-                    {
-                        skip--;
-                        continue;
-                    }
-
-                    var release = ToRelease(torrent);
-                    if (Settings.FreeleechOnly.Value && release.DownloadVolumeFactor != 0)
-                        continue;
-                    releases.Add(release);
-                    if (releases.Count == limit)
-                        return releases;
-                }
-                if (torrents.Count < PageSize)
-                    break;
+                ["extended"] = "1",
+                ["limit"] = (query.Limit > 0 ? Math.Min(query.Limit, PageSize) : TorznabCaps.LimitsDefault.Value).ToString(CultureInfo.InvariantCulture),
+                ["offset"] = query.Offset.ToString(CultureInfo.InvariantCulture)
+            };
+            if (!string.IsNullOrWhiteSpace(query.SanitizedSearchTerm))
+                args["q"] = query.SanitizedSearchTerm;
+            if (query.HasSpecifiedCategories)
+                args["cat"] = string.Join(",", query.Categories.Distinct());
+            if (query.IsTVSearch && query.Season.HasValue)
+                args["season"] = query.Season.Value.ToString(CultureInfo.InvariantCulture);
+            if (!query.IsMusicSearch && !query.IsBookSearch)
+            {
+                if (query.Year > 0)
+                    args["year"] = query.Year.Value.ToString(CultureInfo.InvariantCulture);
+                if (query.IsImdbQuery)
+                    args["imdbid"] = query.ImdbID;
+                if (query.TmdbID > 0)
+                    args["tmdbid"] = query.TmdbID.Value.ToString(CultureInfo.InvariantCulture);
             }
-            return releases;
+            if (Settings.FreeleechOnly.Value)
+                args["tag"] = "freeleech";
+
+            var rss = await GetTorznab(type, args);
+            var channel = rss.Element("channel");
+            if (rss.Name != "rss" || channel == null)
+                throw new Exception("Invalid YemaPT RSS response.");
+            return channel.Elements("item").Select(ToRelease)
+                .Where(r => r != null && (!Settings.FreeleechOnly.Value || r.DownloadVolumeFactor == 0)).ToList();
         }
 
-        private ReleaseInfo ToRelease(Torrent torrent)
+        private static long? Number(string text) =>
+            long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : (long?)null;
+
+        private static double Factor(string text) =>
+            double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : 1;
+
+        private ReleaseInfo ToRelease(XElement item)
         {
-            var now = DateTime.UtcNow;
-            var categories = MapTrackerCatToNewznab(torrent.CategoryId.ToString(CultureInfo.InvariantCulture));
+            var attrs = item.Elements(Torznab + "attr").ToLookup(a => (string)a.Attribute("name"), a => (string)a.Attribute("value"));
+            string Attr(string name) => attrs[name].FirstOrDefault();
+            var id = Number(Attr("torrentid"));
+            const string prefix = "#/torrent/detail/";
+            if (!id.HasValue && Uri.TryCreate((string)item.Element("comments"), UriKind.Absolute, out var details)
+                && details.GetLeftPart(UriPartial.Authority) == new Uri(SiteLink).GetLeftPart(UriPartial.Authority)
+                && details.Fragment.StartsWith(prefix, StringComparison.Ordinal))
+                id = Number(details.Fragment.Substring(prefix.Length));
+
+            var title = (string)item.Element("title");
+            var size = Number((string)item.Element("size") ?? Attr("size"));
+            if (!(id > 0) || string.IsNullOrWhiteSpace(title) || !size.HasValue ||
+                !DateTimeOffset.TryParse((string)item.Element("pubDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                return null;
+
+            // Never cache a signed download URL or use a fragment-only URI for deduplication.
+            var link = new Uri($"{SiteLink}openApi/torrent/generateDownloadKey.json?id={id}");
+            var imdb = Attr("imdb") ?? Attr("imdbid");
             return new ReleaseInfo
             {
-                // Jackett deduplicates by URI without fragments. Use the stable Link as the default GUID.
-                Details = new Uri($"{SiteLink}#/torrent/detail/{torrent.Id}"),
-                Link = new Uri($"{SiteLink}openApi/torrent/generateDownloadKey.json?id={torrent.Id}"),
-                Title = torrent.ShowName,
-                Description = torrent.ShortDesc,
-                Category = categories.Count > 0 ? categories : new[] { TorznabCatType.Other.ID },
-                Size = torrent.FileSize,
-                PublishDate = ParseTime(torrent.ListingTime).ToLocalTime(),
-                Seeders = torrent.SeedNum,
-                Peers = torrent.SeedNum + torrent.LeechNum,
-                DownloadVolumeFactor = ParseTime(torrent.DownloadPromotionEndTime) > now
-                    ? torrent.DownloadPromotion switch { "free" => 0, "half" => 0.5, _ => 1 } : 1,
-                UploadVolumeFactor = ParseTime(torrent.UploadPromotionEndTime) > now
-                    ? torrent.UploadPromotion switch { "double_upload" => 2, "one_half" => 1.5, _ => 1 } : 1
+                Guid = link,
+                Link = link,
+                Details = new Uri($"{SiteLink}#/torrent/detail/{id}"),
+                Title = title,
+                Description = (string)item.Element("description"),
+                Category = item.Elements("category").Select(c => c.Value).Concat(attrs["category"])
+                    .Select(Number).Where(c => c > 0 && c <= int.MaxValue).Select(c => (int)c.Value).Distinct().ToList(),
+                Size = size,
+                PublishDate = date.LocalDateTime,
+                Seeders = Number(Attr("seeders")),
+                Peers = Number(Attr("peers")),
+                Grabs = Number(Attr("grabs")),
+                Files = Number(Attr("files")),
+                InfoHash = Attr("infohash"),
+                Imdb = Number(imdb?.StartsWith("tt", StringComparison.OrdinalIgnoreCase) == true ? imdb.Substring(2) : imdb),
+                TMDb = Number(Attr("tmdbid")),
+                Year = Number(Attr("year")),
+                DownloadVolumeFactor = Factor(Attr("downloadvolumefactor")),
+                UploadVolumeFactor = Factor(Attr("uploadvolumefactor"))
             };
-        }
-
-        private static DateTime ParseTime(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-                return DateTime.MinValue;
-            if (DateTime.TryParseExact(value, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
-                return new DateTimeOffset(local, TimeSpan.FromHours(8)).UtcDateTime;
-            return DateTimeOffset.Parse(value, CultureInfo.InvariantCulture).UtcDateTime;
         }
 
         public override async Task<byte[]> Download(Uri link)
@@ -184,7 +306,7 @@ namespace Jackett.Common.Indexers.Definitions
             if (!long.TryParse(System.Web.HttpUtility.ParseQueryString(link.Query)["id"], out var id) || id <= 0)
                 throw new ArgumentException("Missing YemaPT torrent ID.", nameof(link));
 
-            var token = await PostAsync<string>($"generateDownloadKey.json?id={id}");
+            var token = await PostAsync<string>($"torrent/generateDownloadKey.json?id={id}");
             if (string.IsNullOrWhiteSpace(token))
                 throw new Exception("YemaPT returned an empty download key.");
             return await base.Download(new Uri($"{SiteLink}api/torrent/download1?token={Uri.EscapeDataString(token)}"));
@@ -195,22 +317,6 @@ namespace Jackett.Common.Indexers.Definitions
             public bool Success { get; set; }
             public int? ErrorCode { get; set; }
             public T Data { get; set; }
-        }
-
-        private sealed class Torrent
-        {
-            public long Id { get; set; }
-            public long FileSize { get; set; }
-            public int CategoryId { get; set; }
-            public int SeedNum { get; set; }
-            public int LeechNum { get; set; }
-            public string ShowName { get; set; }
-            public string ShortDesc { get; set; }
-            public string ListingTime { get; set; }
-            public string DownloadPromotion { get; set; }
-            public string UploadPromotion { get; set; }
-            public string DownloadPromotionEndTime { get; set; }
-            public string UploadPromotionEndTime { get; set; }
         }
     }
 }
