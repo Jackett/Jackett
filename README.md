@@ -270,6 +270,7 @@ Prior versions of Jackett are no longer supported.
  * AmigosShareClub (ASC)
  * Angel-of-Liberty
  * AnimeBytes (AB)
+ * AnimeCove (AC)
  * AnimeTorrents.ro (Anime Torrents Romania)
  * AnimeZ (AnimeTorrents)
  * AnimeWorld (AW)
