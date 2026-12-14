@@ -97,7 +97,7 @@ settings:
   - name: info_activity
     type: info
     label: Account Inactivity
-    default: "You must log in to the site at least once a month; otherwise, your account will be suspended."
+    default: "An account is placed into Disabled status after 90 days of inactivity. Exceptions: accounts that are currently seeding, accounts with a role (staff, uploader, supporter...) and ranks with immunity are never disabled or pruned for inactivity."
 
 login:
   path: api/torrents
@@ -188,7 +188,9 @@ search:
         True: 2 # double
     uploadvolumefactor:
       text: "{{ if .Result._featured }}2{{ else }}{{ .Result.uploadvolumefactor_double_upload }}{{ end }}"
+    minimumratio:
+      text: 1.0
     minimumseedtime:
       # 3 days (as seconds = 3 x 24 x 60 x 60)
       text: 259200
-# json BitPorn v1.1.322 (based on UNIT3D 9.2.0)
+# json BitPorn 0.9.809 (42cff3d) (based on UNIT3D 9.2.0)
