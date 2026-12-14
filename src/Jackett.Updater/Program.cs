@@ -741,6 +741,7 @@ namespace Jackett.Updater
                 "Definitions/rptorrents.yml",
                 "Definitions/rptscene-api.yml", // changed engine, new indexer rptscene #5368
                 "Definitions/rptscene.yml",
+                "Definitions/rudub.yml",
                 "Definitions/runtheframes-api.yml",
                 "Definitions/rus-media.yml",
                 "Definitions/satclubbing.yml",

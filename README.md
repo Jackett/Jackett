@@ -229,7 +229,6 @@ Prior versions of Jackett are no longer supported.
  * RGFootball
  * RinTor
  * RiperAM
- * RUDUB (ex-BaibaKoTV)
  * Rustorka
  * RuTracker.org
  * seleZen
