@@ -158,6 +158,20 @@ search:
     grabs:
       selector: span.complet
       optional: true
+    date_ago:
+      # 26 минут назад
+      selector: td:nth-last-child(1) p:contains("назад")
+      optional: true
+      filters:
+        - name: replace
+          args: ["секунд ", "seconds"]
+        - name: replace
+          args: ["минут", "minutes"]
+        - name: replace
+          args: ["часов ", "hours"]
+        - name: replace
+          args: ["назад ", "ago"]
+        - name: timeago
     date_today:
       # Сегодня, 09:09
       # Вчера, 22:47
@@ -171,7 +185,7 @@ search:
         - name: fuzzytime
     date_year:
       # 12 янв 2019, 11:26
-      selector: td:nth-last-child(1) p:not(:contains("Сегодня")), td:nth-last-child(1) p:not(:contains("Вчера"))
+      selector: td:nth-last-child(1) p:not(:contains("Сегодня")):not(:contains("Вчера")):not(:contains("назад"))
       # auto adjusted by site account profile
       optional: true
       filters:
@@ -204,7 +218,7 @@ search:
         - name: dateparse
           args: "dd MMM yyyy, HH:mm zzz"
     date:
-      text: "{{ if or .Result.date_today .Result.date_year }}{{ or .Result.date_today .Result.date_year }}{{ else }}now{{ end }}"
+      text: "{{ if or .Result.date_ago .Result.date_today .Result.date_year }}{{ or .Result.date_ago .Result.date_today .Result.date_year }}{{ else }}now{{ end }}"
     downloadvolumefactor:
       text: 0
     uploadvolumefactor:
