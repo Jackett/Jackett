@@ -133,18 +133,22 @@ search:
       selector: "[name=seeders]"
       attribute: value
       optional: true
+      default: 0
     leechers:
       selector: "[name=leechers]"
       attribute: value
       optional: true
+      default: 0
     grabs:
       selector: "[name=grabs]"
       attribute: value
       optional: true
+      default: 0
     files:
       selector: "[name=files]"
       attribute: value
       optional: true
+      default: 1
     downloadvolumefactor:
       selector: "[name=downloadvolumefactor]"
       attribute: value
