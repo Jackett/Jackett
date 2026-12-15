@@ -38,6 +38,7 @@ caps:
     - {id: 56, cat: PC/ISO, desc: "Austrumi"}
     - {id: 2012, cat: PC/ISO, desc: "AV Linux"}
     - {id: 51, cat: PC/ISO, desc: "AxOS"}
+    - {id: 62, cat: PC/ISO, desc: "B1ackOS"}
     - {id: 1231, cat: PC/ISO, desc: "Backbox"}
     - {id: 2219, cat: PC/ISO, desc: "BackSlash Linux"}
     - {id: 43, cat: PC/ISO, desc: "Basalt Linux"}
