@@ -54,6 +54,7 @@ settings:
     default: false
 
 login:
+  # returns "401 Unauthorized, check your credentials" if apikey is invalid
   path: openApi/torznab/api
   method: get
   inputs:
