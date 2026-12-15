@@ -47,7 +47,7 @@ settings:
   - name: info_key
     type: info
     label: Info API Auth Key
-    default: "Create an AuthKey under 个人中心 → 安全设置 → API Auth Key. Enter the entire key in the Password field below. Do not enter your account password."
+    default: "Create an AuthKey under 个人中心 → 安全设置 → API Auth Key. Enter the entire key in the API Key field above. Do not enter your account password."
   - name: searchfreeleechonly
     type: checkbox
     label: Search freeleech only
