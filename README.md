@@ -686,6 +686,7 @@ Prior versions of Jackett are no longer supported.
  * XtremeBytes (TorrentSurf)
  * XWT-Classics
  * XWTorrents (XWT)
+ * YemaPT (野马) [![(invite needed)][inviteneeded]](#)
  * YggReborn
  * YUSCENE
  * Zappateers

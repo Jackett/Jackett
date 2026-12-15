@@ -1,0 +1,158 @@
+---
+id: yemapt
+name: YemaPT
+description: "YemaPT is a CHINESE Private Torrent Tracker for GENERAL"
+language: zh-CN
+type: private
+encoding: UTF-8
+links:
+  - https://www.yemapt.org/
+
+caps:
+  # Standard categories from openApi/torznab/api?t=caps
+  categories:
+    2000: Movies
+    2030: Movies/SD
+    2040: Movies/HD
+    2045: Movies/UHD
+    2050: Movies/BluRay
+    2070: Movies/DVD
+    3000: Audio
+    3020: Audio/Video
+    3030: Audio/Audiobook
+    4000: PC
+    4050: PC/Games
+    5000: TV
+    5030: TV/SD
+    5040: TV/HD
+    5045: TV/UHD
+    5060: TV/Sport
+    5070: TV/Anime
+    5080: TV/Documentary
+    7000: Books
+    8000: Other
+
+  modes:
+    search: [q]
+    movie-search: [q, imdbid, tmdbid, year]
+    tv-search: [q, season, imdbid, tmdbid, year]
+    music-search: [q]
+    book-search: [q]
+  allowtvsearchimdb: true
+
+settings:
+  - name: apikey
+    type: password
+    label: API Key
+  - name: info_key
+    type: info
+    label: Info API Auth Key
+    default: "Create an AuthKey under 个人中心 → 安全设置 → API Auth Key. Enter the entire key in the API Key field above. Do not enter your account password."
+  - name: searchfreeleechonly
+    type: checkbox
+    label: Search freeleech only
+    default: false
+
+login:
+  path: openApi/torznab/api
+  method: get
+  inputs:
+    apikey: "{{ .Config.apikey }}"
+    t: caps
+
+search:
+  paths:
+    - path: openApi/torznab/api
+      response:
+        type: xml
+
+  inputs:
+    apikey: "{{ .Config.apikey }}"
+    t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
+    # Send season separately to avoid appending Sxx to the title.
+    q: "{{ .Query.Q }}"
+    cat: '{{ join .Categories "," }}'
+    imdbid: "{{ .Query.IMDBID }}"
+    tmdbid: "{{ .Query.TMDBID }}"
+    year: "{{ .Query.Year }}"
+    season: "{{ .Query.Season }}"
+    ep: "{{ .Query.Ep }}"
+    tag: "{{ if .Config.searchfreeleechonly }}freeleech{{ else }}{{ end }}"
+    extended: 1
+    limit: 100
+
+  rows:
+    selector: rss > channel > item
+
+  fields:
+    # YemaPT can return a parent, a site category and two subcategories.
+    category_1:
+      selector: category
+    category_2:
+      selector: category:nth-of-type(2)
+      optional: true
+    category_3:
+      selector: category:nth-of-type(3)
+      optional: true
+    category_4:
+      selector: category:nth-of-type(4)
+      optional: true
+    category:
+      text: "{{ .Result.category_1 }},{{ .Result.category_2 }},{{ .Result.category_3 }},{{ .Result.category_4 }}"
+    title:
+      selector: title
+    description:
+      selector: description
+    details:
+      selector: comments
+    download:
+      selector: enclosure
+      attribute: url
+    date:
+      selector: pubDate
+      filters:
+        - name: dateparse
+          args: "ddd, dd MMM yyyy HH:mm:ss zzz"
+    size:
+      selector: size
+    infohash:
+      selector: "[name=infohash]"
+      attribute: value
+      optional: true
+    imdbid:
+      selector: "[name=imdbid]"
+      attribute: value
+    tmdbid:
+      selector: "[name=tmdbid]"
+      attribute: value
+    year:
+      selector: "[name=year]"
+      attribute: value
+      optional: true
+    seeders:
+      selector: "[name=seeders]"
+      attribute: value
+      optional: true
+      default: 0
+    leechers:
+      selector: "[name=leechers]"
+      attribute: value
+      optional: true
+      default: 0
+    grabs:
+      selector: "[name=grabs]"
+      attribute: value
+      optional: true
+      default: 0
+    files:
+      selector: "[name=files]"
+      attribute: value
+      optional: true
+      default: 1
+    downloadvolumefactor:
+      selector: "[name=downloadvolumefactor]"
+      attribute: value
+    uploadvolumefactor:
+      selector: "[name=uploadvolumefactor]"
+      attribute: value
+# torznab xml
