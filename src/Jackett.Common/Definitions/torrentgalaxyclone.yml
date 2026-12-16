@@ -8,9 +8,9 @@ encoding: UTF-8
 links:
   - https://torrentgalaxy.online/
   - https://torrentgalaxy.info/
+  - https://torrentgalaxy.one/
 legacylinks:
   - https://torrentgalaxy.space/
-  - https://torrentgalaxy.one/
 
 caps:
   # dont forget to update the path categories in the search block
@@ -68,14 +68,14 @@ search:
       selector: a[href^="magnet:?xt="]
       attribute: href
     imdbid:
-      selector: a[href^="/get-posts/keywords:tt"]
+      selector: a[href^="/imdb-detail/tt"]
       attribute: href
     size:
-      selector: div.tgxtablecell:nth-last-child(5)
+      selector: div.tgxtablecell:nth-last-child(6)
     seeders:
-      selector: div.tgxtablecell:nth-last-child(2) span font
+      selector: div.tgxtablecell:nth-last-child(3) span font
     leechers:
-      selector: div.tgxtablecell:nth-last-child(2) span font:nth-of-type(2)
+      selector: div.tgxtablecell:nth-last-child(3) span font:nth-of-type(2)
     date_ago:
       selector: small.added-date:contains('ago')
       optional: true
