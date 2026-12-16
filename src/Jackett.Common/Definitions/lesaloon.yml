@@ -75,6 +75,13 @@ settings:
     label: Replace VFQ with FRENCH
     default: false
 
+
+login:
+  path: api/torrents
+  method: get
+  inputs:
+    perPage: 1
+
 search:
   paths:
     # https://lsv3.net/wikis/19
