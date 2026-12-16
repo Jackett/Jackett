@@ -50,12 +50,8 @@ settings:
     default: id
     options:
       id: Date added
-      popular: Popularity
       size: Size
-      comments: Comments
       seeders: Seeders
-      leechers: Leechers
-      downloads: Downloads
   - name: type
     type: select
     label: Sort order
