@@ -1,0 +1,111 @@
+---
+id: 97d
+name: 97D
+description: "97D is a Public BitTorrent index for 3X Asian and international media"
+language: en-US
+type: public
+encoding: UTF-8
+links:
+  - https://97d.org/
+
+caps:
+  categorymappings:
+    # Real Life
+    - {id: 2_0, cat: XXX, desc: "Real Life"}
+    - {id: 2_2, cat: XXX/DVD, desc: "Real Life - Japanese Censored"}
+    - {id: 2_3, cat: XXX/x264, desc: "Real Life - Japanese Uncensored"}
+    - {id: 2_4, cat: XXX/WEB-DL, desc: "Real Life - Chinese Subtitled"}
+    - {id: 2_5, cat: XXX/Other, desc: "Real Life - Chinese / Domestic"}
+    - {id: 2_6, cat: XXX/WMV, desc: "Real Life - Western"}
+    - {id: 2_7, cat: XXX/Other, desc: "Real Life - Korean / Asian"}
+    - {id: 2_8, cat: XXX/UHD, desc: "Real Life - VR / 4K"}
+    - {id: 2_1, cat: XXX/ImageSet, desc: "Real Life - Photobooks / Pictures"}
+    # Art
+    - {id: 1_0, cat: XXX/Other, desc: "Art"}
+    - {id: 1_1, cat: XXX/Other, desc: "Art - Anime"}
+    - {id: 1_4, cat: XXX/ImageSet, desc: "Art - Manga"}
+    - {id: 1_2, cat: XXX/ImageSet, desc: "Art - Doujinshi"}
+    - {id: 1_3, cat: XXX/Other, desc: "Art - Games"}
+    - {id: 1_5, cat: XXX/ImageSet, desc: "Art - Pictures / Audio"}
+    # AI Generated
+    - {id: 3_0, cat: XXX/Other, desc: "AI Generated"}
+    - {id: 3_1, cat: XXX/Other, desc: "AI Generated - AI Videos"}
+    - {id: 3_2, cat: XXX/ImageSet, desc: "AI Generated - AI Pictures"}
+
+  modes:
+    search: [q]
+
+settings:
+  - name: filter-id
+    type: select
+    label: Filter
+    default: "0"
+    options:
+      "0": All
+      "1": No remakes
+      "2": Verified only
+  - name: sort
+    type: select
+    label: Sort by
+    default: id
+    options:
+      id: Date added
+      size: Size
+      seeders: Seeders
+  - name: type
+    type: select
+    label: Sort order
+    default: desc
+    options:
+      desc: Descending
+      asc: Ascending
+
+search:
+  paths:
+    - path: /api/v3/torrents
+      response:
+        type: json
+      inputs:
+        q: "{{ .Keywords }}"
+        c: "{{ if eq \"x{{ join .Categories \",\" }}\" \"x\" }}0_0{{ else }}{{ end }}{{ if eq \"x{{ join .Categories \",\" }}\" \"x{{ join .Categories \"\" }}\" }}{{ join .Categories \",\" }}{{ else }}0_0{{ end }}"
+        f: "{{ .Config.filter-id }}"
+        s: "{{ .Config.sort }}"
+        o: "{{ .Config.type }}"
+
+  rows:
+    selector: items
+
+  fields:
+    category:
+      selector: category
+    title:
+      selector: name
+    _id:
+      selector: id
+    details:
+      text: "/view/{{ .Result._id }}"
+    download:
+      text: "/download/{{ .Result._id }}.torrent"
+    magnet:
+      selector: magnet
+    infohash:
+      selector: hash_hex
+    size:
+      selector: size
+    date:
+      # "created_at": "2026-12-15T19:52:15.389850+00:00" is returned by Newtonsoft.Json.Linq as 12/15/2026 19:52:15
+      selector: created_at
+      filters:
+        - name: dateparse
+          args: MM/dd/yyyy HH:mm:ss
+    seeders:
+      selector: seeders
+    leechers:
+      selector: leechers
+    grabs:
+      selector: downloads
+    downloadvolumefactor:
+      text: 0
+    uploadvolumefactor:
+      text: 1
+# json engine n/a

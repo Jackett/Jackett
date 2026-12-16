@@ -83,6 +83,7 @@ Prior versions of Jackett are no longer supported.
  * 1337x
  * 1TamilMV
  * 52BT
+ * 97D
  * ACG.RIP
  * Anibt
  * AniLibria
