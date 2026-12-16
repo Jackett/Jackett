@@ -38,6 +38,7 @@ caps:
     movie-search: [q, imdbid, tmdbid]
     music-search: [q]
     book-search: [q]
+  allowtvsearchimdb: true
 
 settings:
   - name: apikey
@@ -98,9 +99,10 @@ search:
     name: "{{ .Query.Q }}"
     seasonNumber: "{{ .Query.Season }}"
     episodeNumber: "{{ .Query.Ep }}"
-    imdbId: "{{ .Query.IMDBIDShort }}"
+    # the site requires every id sent to match and many torrents only have a tmdb id, so send a single id
     tmdbId: "{{ .Query.TMDBID }}"
-    tvdbId: "{{ .Query.TVDBID }}"
+    imdbId: "{{ if .Query.TMDBID }}{{ else }}{{ .Query.IMDBIDShort }}{{ end }}"
+    tvdbId: "{{ if or .Query.TMDBID .Query.IMDBIDShort }}{{ else }}{{ .Query.TVDBID }}{{ end }}"
     free: "{{ if .Config.freeleech }}100{{ else }}{{ end }}"
     perPage: 100
 
