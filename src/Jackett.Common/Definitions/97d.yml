@@ -97,12 +97,11 @@ search:
     size:
       selector: size
     date:
+      # "created_at": "2026-12-15T19:52:15.389850+00:00" is returned by Newtonsoft.Json.Linq as 12/15/2026 19:52:15
       selector: created_at
       filters:
-        - name: re_replace
-          args: ["\\.\\d+", ""]
         - name: dateparse
-          args: yyyy-MM-ddTHH:mm:sszzz
+          args: MM/dd/yyyy HH:mm:ss
     seeders:
       selector: seeders
     leechers:
