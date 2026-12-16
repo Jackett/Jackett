@@ -5,95 +5,49 @@ description: "Le Saloon is a FRENCH Private Torrent Tracker for MOVIES / TV / GE
 language: fr-FR
 type: private
 encoding: UTF-8
+requestDelay: 2.1 # 30 requests per minute per account
 links:
+  - https://lsv3.net/
+legacylinks:
   - https://lesaloonv2-0.lol/
   - https://lesaloonv2-0.net/
-legacylinks:
   - http://lesaloonv2-0.net/ # site forces https
   - https://lesaloonv2-0.xyz/
 
 caps:
   categorymappings:
-    - {id: 13, cat: Movies/BluRay, desc: "Films BD-Rip / BRRip"}
-    - {id: 19, cat: Movies/WEB-DL, desc: "Films WEB-DL / WEB-Rip"}
-    - {id: 15, cat: Movies/DVD, desc: "Films DVD-Rip"}
-    - {id: 18, cat: Movies/HD, desc: "Films HD 720p"}
-    - {id: 20, cat: Movies/HD, desc: "Films HD 1080p"}
-    - {id: 26, cat: Movies/HD, desc: "Films mHD 720p"}
-    - {id: 27, cat: Movies/HD, desc: "Films mHD 1080p"}
-    - {id: 28, cat: Movies/HD, desc: "Films x265"}
-    - {id: 29, cat: Movies, desc: "Films Remux"}
-    - {id: 30, cat: Movies/BluRay, desc: "Films Blu-Ray (complet)"}
-    - {id: 31, cat: Movies/3D, desc: "Films 3D"}
-    - {id: 32, cat: Movies/UHD, desc: "Films 4K UHD"}
-    - {id: 33, cat: Movies/SD, desc: "Films Québécois SD"}
-    - {id: 34, cat: Movies/HD, desc: "Films Québécois HD"}
-    - {id: 35, cat: Movies/DVD, desc: "Films Québécois DVD-R"}
-    - {id: 37, cat: Movies/DVD, desc: "Films DVD-R"}
-    - {id: 38, cat: Movies/SD, desc: "Films V.O.S.T. SD"}
-    - {id: 39, cat: Movies/HD, desc: "Films V.O.S.T. HD"}
-    - {id: 40, cat: Movies/SD, desc: "Films V.O. SD"}
-    - {id: 41, cat: Movies/HD, desc: "Films V.O. HD"}
-    - {id: 42, cat: Movies, desc: "Films TV-Rip"}
-    - {id: 21, cat: TV/SD, desc: "Séries-Télé SD"}
-    - {id: 22, cat: TV/HD, desc: "Séries-Télé HD"}
-    - {id: 17, cat: TV/SD, desc: "Séries-Télé Pack SD"}
-    - {id: 23, cat: TV/HD, desc: "Séries-Télé Pack HD"}
-    - {id: 45, cat: TV/SD, desc: "Séries-Télé Québécois SD"}
-    - {id: 46, cat: TV/HD, desc: "Séries-Télé Québécois HD"}
-    - {id: 47, cat: TV/SD, desc: "Séries-Télé V.O.S.T. SD"}
-    - {id: 48, cat: TV/HD, desc: "Séries-Télé V.O.S.T. HD"}
-    - {id: 49, cat: TV/SD, desc: "Séries-Télé Émissions TV SD"}
-    - {id: 50, cat: TV/HD, desc: "Séries-Télé Émissions TV HD"}
-    - {id: 51, cat: TV, desc: "Séries-Télé Blu-Ray"}
-    - {id: 52, cat: TV, desc: "Séries-Télé DVD-R"}
-    - {id: 43, cat: TV/SD, desc: "Séries-Télé Pack SD Québec"}
-    - {id: 44, cat: TV/HD, desc: "Séries-Télé Pack HD Québec"}
-    - {id: 77, cat: TV/Documentary, desc: "Docu. SD"}
-    - {id: 78, cat: TV/Documentary, desc: "Docu. HD"}
-    - {id: 79, cat: TV/Documentary, desc: "Docu. V.O.S.T. SD"}
-    - {id: 80, cat: TV/Documentary, desc: "Docu. V.O.S.T. HD"}
-    - {id: 85, cat: TV/Documentary, desc: "Docu-Série SD"}
-    - {id: 86, cat: TV/Documentary, desc: "Docu-Série HD"}
-    - {id: 87, cat: TV/Documentary, desc: "Docu-Pack SD"}
-    - {id: 88, cat: TV/Documentary, desc: "Docu-Pack HD"}
-    - {id: 54, cat: Audio/MP3, desc: "Musique MP3"}
-    - {id: 55, cat: Audio/Lossless, desc: "Musique FLAC"}
-    - {id: 56, cat: Audio, desc: "Musique DSD"}
-    - {id: 57, cat: Audio, desc: "Musique Karaoke"}
-    - {id: 58, cat: Audio/Other, desc: "Musique Autres"}
-    - {id: 59, cat: PC/Games, desc: "Jeux PC"}
-    - {id: 60, cat: Console, desc: "Jeux Consoles"}
-    - {id: 61, cat: Books/EBook, desc: "Livres epub"}
-    - {id: 62, cat: Books/EBook, desc: "Livres pdf"}
-    - {id: 63, cat: Books/Mags, desc: "Livres Journaux"}
-    - {id: 64, cat: Books/Mags, desc: "Livres Magazines"}
-    - {id: 65, cat: Books/Comics, desc: "Livres Bandes Dessinées"}
-    - {id: 66, cat: Books/Other, desc: "Livres Multi-Format"}
-    - {id: 68, cat: PC/0day, desc: "Logiciels Windows"}
-    - {id: 69, cat: PC/Mac, desc: "Logiciels Mac"}
-    - {id: 71, cat: TV/Other, desc: "Spectacles Humour"}
-    - {id: 72, cat: TV/Other, desc: "Spectacles Live"}
-    - {id: 84, cat: TV/Other, desc: "Théâtre"}
-    - {id: 83, cat: TV/Anime, desc: "Séries Animées"}
-    - {id: 74, cat: TV/Sport, desc: "Sports [Français]"}
-    - {id: 75, cat: TV/Sport, desc: "Sports [Anglais]"}
-    - {id: 82, cat: Other, desc: "Autres / Inclassable"}
+    - {id: 1, cat: Movies, desc: "Films"}
+    - {id: 2, cat: TV, desc: "Séries-Télé"}
+    - {id: 3, cat: TV/Anime, desc: "Séries animées"}
+    - {id: 4, cat: Movies, desc: "Documentaires"}
+    - {id: 5, cat: TV/Documentary, desc: "Séries documentaires"}
+    - {id: 6, cat: Audio, desc: "Musique"}
+    - {id: 7, cat: PC/Games, desc: "Jeux"}
+    - {id: 8, cat: Books/EBook, desc: "Livres"}
+    - {id: 9, cat: Books/Mags, desc: "Presse"}
+    - {id: 10, cat: Books/Comics, desc: "Bandes dessinées"}
+    - {id: 11, cat: PC/0day, desc: "Logiciels"}
+    - {id: 12, cat: TV/Other, desc: "Spectacles"}
+    - {id: 13, cat: TV/Sport, desc: "Sports"}
+    - {id: 14, cat: Other, desc: "Autres"}
+    - {id: 15, cat: TV, desc: "Séries québécoises"}
 
   modes:
     search: [q]
-    tv-search: [q, season, ep]
-    movie-search: [q]
+    tv-search: [q, season, ep, imdbid, tvdbid, tmdbid]
+    movie-search: [q, imdbid, tmdbid]
     music-search: [q]
     book-search: [q]
+  allowtvsearchimdb: true
 
 settings:
-  - name: username
-    type: text
-    label: Username
-  - name: password
+  - name: apikey
     type: password
-    label: Password
+    label: API Token
+  - name: info_key
+    type: info
+    label: About your API token
+    default: "Open your LeSaloon profile, then Paramètres → Clé API. Use the API token, not the tracker passkey or RSS key."
   - name: freeleech
     type: checkbox
     label: Search freeleech only
@@ -123,50 +77,43 @@ settings:
     default: false
 
 login:
-  # https://lesaloonv2-0.xyz/yupy_login.php
-  path: yupy_login.php
-  method: form
-  form: form[action^="login"]
+  path: api/torrents
+  method: get
   inputs:
-    username: "{{ .Config.username }}"
-    password: "{{ .Config.password }}"
-    loginButton: XZ
-  error:
-    - selector: "p[style=\"color: #B73C38\"]"
-  test:
-    path: index.php
-    selector: a[href="logout.php"]
+    perPage: 1
 
 search:
   paths:
-    # http://lesaloonv2-0.xyz/index.php?page=torrents&search=supernatural+s13e20&parentcategory=0&category=0&genre=0&options=0&active=0
-    - path: index.php
+    # https://lsv3.net/wikis/19
+    - path: api/torrents/filter
+      response:
+        type: json
+
+  headers:
+    Authorization: ["Bearer {{ .Config.apikey }}"]
+    Accept: ["application/json"]
+
   inputs:
-    page: torrents
-    search: "{{ .Keywords }}"
-    parentcategory: 0
-    category: 0
-    genre: 0
-    # 0 name, 1 name & descr, 2 desc, 3 uploaders, 5 gold, 6 silver, 7 bronze
-    options: "{{ if .Config.freeleech }}5{{ else }}0{{ end }}"
-    # 0 all, 1 active, 2 dead
-    active: 0
-    # 0 without separators, 1 original title
-    iwantdots: 1
-    # does not support imdbid searching and does not have imdb links in results
+    $raw: "{{ range .Categories }}&categories[]={{.}}{{end}}"
+    name: "{{ .Query.Q }}"
+    seasonNumber: "{{ .Query.Season }}"
+    episodeNumber: "{{ .Query.Ep }}"
+    # the site requires every id sent to match and many torrents only have a tmdb id, so send a single id
+    tmdbId: "{{ .Query.TMDBID }}"
+    imdbId: "{{ if .Query.TMDBID }}{{ else }}{{ .Query.IMDBIDShort }}{{ end }}"
+    tvdbId: "{{ if or .Query.TMDBID .Query.IMDBIDShort }}{{ else }}{{ .Query.TVDBID }}{{ end }}"
+    free: "{{ if .Config.freeleech }}100{{ else }}{{ end }}"
+    perPage: 100
 
   rows:
-    selector: table.torrentlist tbody tr:has(a[href^="index.php?page=torrent-details"])
+    selector: data
+    attribute: attributes
 
   fields:
     category:
-      selector: td a[href^="index.php?page=torrents&category="]
-      attribute: href
-      filters:
-        - name: querystring
-          args: category
+      selector: category_id
     title_phase1:
-      selector: td a[href^="index.php?page=torrent-details"]
+      selector: name
     title_vfq:
       text: "{{ .Result.title_phase1 }}"
       filters:
@@ -189,42 +136,60 @@ search:
     title:
       text: "{{ if .Config.multilang }}{{ .Result.title_multilang }}{{ else }}{{ .Result.title_phase3 }}{{ end }}"
     details:
-      selector: td a[href^="index.php?page=torrent-details"]
-      attribute: href
+      selector: details_link
     download:
-      selector: td a[href^="download.php?id="]
-      attribute: href
+      selector: download_link
     poster:
-      selector: a[href^="index.php?page=torrent-details"][onmouseover]
-      attribute: onmouseover
+      selector: meta.poster
       filters:
-        - name: regexp
-          args: "src=(.*?) "
+        - name: replace
+          args: ["https://via.placeholder.com/90x135", ""]
+    imdbid:
+      selector: imdb_id
+    tmdbid:
+      selector: tmdb_id
+    tvdbid:
+      selector: tvdb_id
+    genre:
+      selector: meta.genres
+      filters:
+        - name: re_replace
+          args: [" & ", "_&_"]
+    description:
+      text: "{{ .Result.genre }}"
+    files:
+      selector: num_file
+    seeders:
+      selector: seeders
+    leechers:
+      selector: leechers
+    grabs:
+      selector: times_completed
     date:
-      # 06/02/2019 18:19:28
-      selector: td:nth-child(7)
+      # "created_at": "2026-12-16T04:52:25.000000Z" is returned by Newtonsoft.Json.Linq as 12/16/2026 04:52:25
+      selector: created_at
       filters:
         - name: append
-          args: " +01:00" # CET
+          args: " +00:00" # GMT
         - name: dateparse
-          args: "dd/MM/yyyy HH:mm:ss zzz"
-    seeders:
-      selector: td:nth-child(8)
-    leechers:
-      selector: td:nth-child(9)
-    grabs:
-      selector: td:nth-child(10)
+          args: "MM/dd/yyyy HH:mm:ss zzz"
     size:
-      selector: td:nth-child(12)
+      selector: size
     downloadvolumefactor:
+      # api returns 0%, 25%, 50%, 75%, 100%
+      selector: freeleech
       case:
-        img[src="images/freeleech.gif"]: 0
-        img[src="images/gold.gif"]: 0
-        img[src="images/silver.gif"]: 0.5
-        img[src="images/bronze.gif"]: 0.25
+        0%: 1 # not free
+        25%: 0.75
+        50%: 0.5
+        75%: 0.25
+        100%: 0 # freeleech
         "*": 1
     uploadvolumefactor:
+      # api returns False, True
+      selector: double_upload
       case:
-#          img[src="images/bronze.gif"]: "2" # its in the rules as x2up, but all the bronze i've see so far are just 1/4 download in the title.
+        False: 1 # normal
+        True: 2 # double
         "*": 1
-# engine n/a
+# json UNIT3D (custom, lsv3.net)
