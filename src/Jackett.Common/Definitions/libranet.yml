@@ -25,7 +25,7 @@ caps:
     search: [q]
     movie-search: [q]
     music-search: [q]
-    book-search: [q]
+    book-search: [q, author, title]
 
 settings:
   - name: username
@@ -59,7 +59,9 @@ search:
     - path: browse.php
   inputs:
     $raw: "{{ range .Categories }}cat{{.}}=1&{{end}}"
-    search: "{{ .Keywords }}"
+    # LibraNet matches the whole string against author OR title, so "author title" finds nothing.
+    # For a book search, send the title only; the client matches the author against the result name.
+    search: "{{ if .Query.Title }}{{ .Query.Title }}{{ else }}{{ .Keywords }}{{ end }}"
     # empty () author and title, (eloado) author only, (album) title only, (language), (catalognum), (series) series, (szeria) series, (polc) shelf
     searchwhere: ""
     subcat: ""
@@ -81,11 +83,39 @@ search:
       selector: img[width="60"]
       attribute: title
       optional: true
-    title:
+    _title:
+      selector: a[href^="details.php?id="]
+    _isbook:
+      selector: a[href^="browse.php?cat="]
+      attribute: href
+      optional: true
+      filters:
+        - name: querystring
+          args: cat
+        - name: re_replace
+          args: ['^[1-4]$', 'yes']
+        - name: re_replace
+          args: ['^(?!yes$).*$', '']
+    _ishun:
+      selector: a[href^="browse.php?cat="]
+      attribute: href
+      optional: true
+      filters:
+        - name: querystring
+          args: cat
+        - name: re_replace
+          args: ['^[24]$', 'yes']
+        - name: re_replace
+          args: ['^(?!yes$).*$', '']
+    # Books are listed as "Author - Title - Subtitle (year)". Drop the subtitle so book clients
+    # don't score the extra words as noise, and tag the Hungarian categories with HUN.
+    _short:
       selector: a[href^="details.php?id="]
       filters:
-        - name: append
-          args: "{{ if .Result._format }} {{ .Result._format }}{{ else }}{{ end }}"
+        - name: re_replace
+          args: ['^(.+? - .+?) - .+?( \(\d{4}\))?$', '$1$2']
+    title:
+      text: "{{ if .Result._isbook }}{{ .Result._short }}{{ else }}{{ .Result._title }}{{ end }}{{ if .Result._ishun }} HUN{{ else }}{{ end }}{{ if .Result._format }} {{ .Result._format }}{{ else }}{{ end }}"
     details:
       selector: a[href^="details.php?id="]
       attribute: href
