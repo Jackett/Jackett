@@ -76,7 +76,6 @@ settings:
     label: Replace VFQ with FRENCH
     default: false
 
-
 login:
   path: api/torrents
   method: get
