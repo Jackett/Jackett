@@ -77,6 +77,7 @@ settings:
     default: false
 
 login:
+  # returns "401 Unauthorized, check your credentials" if apikey is invalid
   path: api/torrents
   method: get
   inputs:
@@ -192,4 +193,4 @@ search:
         False: 1 # normal
         True: 2 # double
         "*": 1
-# json UNIT3D (custom, lsv3.net)
+# json UNIT3D 9.2.0 (custom)
