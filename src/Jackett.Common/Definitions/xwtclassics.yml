@@ -71,17 +71,23 @@ settings:
     default: "Accounts inactive for more than 42 days are automatically deleted."
 
 login:
-  path: takelogin.php
-  method: post
+  path: login.php
+  method: form
+  form: form[action="takelogin.php"]
   inputs:
     username: "{{ .Config.username }}"
     password: "{{ .Config.password }}"
+    returnto: /
+  selectorinputs:
+    or_csrf:
+      selector: input[name="or_csrf"]
+      attribute: value
   error:
-    - selector: table.main:contains("Login failed!")
+    - selector: table.main:contains("Login failed")
       message:
         selector: table tr td.text
   test:
-    path: browse.php
+    path: my.php
     selector: a[href="logout.php"]
 
 search:
