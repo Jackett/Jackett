@@ -99,7 +99,7 @@ search:
     by: "{{ .Config.type }}"
 
   rows:
-    selector: "table.tl-list > tbody > tr{{ if .Config.freeleech }}:has(img[src=\"gold/gold.png\"]){{ else }}{{ end }}, table.lista.tl-list > tbody > tr{{ if .Config.freeleech }}:has(img[src=\"images/sf.png\"]){{ else }}{{ end }}"
+    selector: "table.tl-list > tbody > tr:not(:first-child){{ if .Config.freeleech }}:has(img[src=\"gold/gold.png\"]){{ else }}{{ end }}, table.lista.tl-list > tbody > tr:not(:first-child){{ if .Config.freeleech }}:has(img[src=\"images/sf.png\"]){{ else }}{{ end }}"
 
   fields:
     category:
@@ -148,7 +148,7 @@ search:
           args: /(\d{8}).jpg
     date:
       # 16/12/2026<br>09:39
-      selector: td:nth-child(5)
+      selector: td.tl-date
       # auto adjusted by site account profile
       optional: true
       filters:
@@ -157,15 +157,15 @@ search:
         - name: dateparse
           args: "dd/MM/yyyyHH:mm zzz"
     size:
-      selector: td:nth-child(6)
+      selector: td.tl-size
     seeders:
-      selector: td:nth-child(8)
+      selector: td.tl-s
     leechers:
-      selector: td:nth-child(9)
+      selector: td.tl-l
     grabs:
-      selector: td:nth-child(10)
+      selector: td.tl-dim
     genre:
-      selector: td:nth-child(2)
+      selector: td.tl-name span
       remove: a
     description:
       text: "{{ .Result.genre }}"
