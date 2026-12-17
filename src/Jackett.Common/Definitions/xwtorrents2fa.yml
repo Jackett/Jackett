@@ -119,7 +119,7 @@ login:
   inputs:
     cookie: "{{ .Config.cookie }}"
   test:
-    path: browse.php
+    path: my.php
     selector: a[href="logout.php"]
 
 search:
