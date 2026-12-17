@@ -12,14 +12,14 @@ links:
 
 caps:
   categorymappings:
-    - {id: 1, cat: Movies, desc: "Фильмы Films"}
-    - {id: 2, cat: TV/Anime, desc: "Мультфильмы Cartoons"}
-    - {id: 3, cat: TV/Documentary, desc: "Документалистика Documentary"}
-    - {id: 4, cat: Audio, desc: "Шоу/Музыка Show/Music"}
-    - {id: 5, cat: TV/Sport, desc: "Спорт Sport"}
-    - {id: 6, cat: TV, desc: "Сериалы TV Series"}
-    - {id: 7, cat: XXX, desc: "Эротика Erotica"}
-    - {id: 8, cat: Other, desc: "Дэмо/Misc Demo/Misc"}
+    - {id: 1, cat: Movies, desc: "Фильмы"}
+    - {id: 2, cat: TV/Anime, desc: "Мультфильмы"}
+    - {id: 3, cat: TV/Documentary, desc: "Документалистика"}
+    - {id: 4, cat: Audio, desc: "Шоу/Музыка"}
+    - {id: 5, cat: TV/Sport, desc: "Спорт"}
+    - {id: 6, cat: TV, desc: "Сериалы TV"}
+    - {id: 7, cat: XXX, desc: "Эротика"}
+    - {id: 8, cat: Other, desc: "Дэмо/Misc"}
 
   modes:
     search: [q]
@@ -76,7 +76,7 @@ search:
     search: "{{ if .Query.IMDBID }}{{ else }}{{ .Keywords }}{{ end }}"
     # search in description
     dsearch: "{{ if .Query.IMDBID }}{{ .Query.IMDBID }}{{ else }}{{ end }}"
-    # 0 active, 1 incldead, 2 onlydead, 3 gold, 5 diamond, 4 without seeders
+    # 0 active, 1 incldead, 2 onlydead, 3 gold, 5 diamond, 4 no seeders, 6 need handout
     incldead: "{{ if .Config.freeleech }}3{{ else }}1{{ end }}"
     genre: "{{ .Query.Genre }}"
     # or, and
@@ -85,59 +85,116 @@ search:
     type: "{{ .Config.type }}"
 
   rows:
-    selector: table[class="embedded"][cellspacing="0"][cellpadding="5"][width="100%"] > tbody#highlighted > tr:has(a[href^="details.php?id="])
+    selector: div[role="row"]:not(div.pin):has(a[href^="download.php?id="])
 
   fields:
-    category:
-      selector: a[href^="browse.php?cat="]
-      attribute: href
+    categorydesc:
+      selector: button.ct
+      attribute: aria-label
       filters:
-        - name: querystring
-          args: cat
+        - name: replace
+          args: ["Категория: ", ""]
     title:
-      selector: a[href^="details.php?id="]
+      selector: a.ttl
     details:
-      selector: a[href^="details.php?id="]
+      selector: a.ttl
       attribute: href
     download:
       selector: a[href^="download.php?id="]
       attribute: href
+    poster:
+      selector: span.pimg img
+      attribute: src
     imdbid:
       selector: a[href*="imdb.com/title/tt"]
       attribute: href
-    grabs:
-      selector: td:nth-child(7) > nobr > a, td:nth-child(7) > nobr > b
-    date:
-      selector: div#frame > div#cleft
-      remove: a
+    date_today:
+      # Сегодня09:09
+      # Вчера22:47
+      selector: div.dt:contains("Сегодня"), div.dt:contains("Вчера")
+      optional: true
+      filters:
+        - name: replace
+          args: ["Сегодня", "Today "]
+        - name: replace
+          args: ["Вчера", "Yesterday "]
+        - name: fuzzytime
+    date_thisyear:
+      # 15 декабря23:30
+      selector: div.dt:not(:contains("Сегодня")):not(:contains("Вчера")):not(:contains("."))
+      optional: true
+      filters:
+        - name: replace
+          args: ["января", "January "]
+        - name: replace
+          args: ["февраля", "February "]
+        - name: replace
+          args: ["марта", "March "]
+        - name: replace
+          args: ["апреля", "April "]
+        - name: replace
+          args: ["мая", "May "]
+        - name: replace
+          args: ["июня", "June "]
+        - name: replace
+          args: ["июля", "July "]
+        - name: replace
+          args: ["августа", "August "]
+        - name: replace
+          args: ["сентября", "September "]
+        - name: replace
+          args: ["октября", "October "]
+        - name: replace
+          args: ["ноября", "November "]
+        - name: replace
+          args: ["декабря", "December "]
+        - name: append
+          args: " +03:00" # MSK
+        - name: dateparse
+          args: "dd MMMMHH:mm zzz"
+    date_year:
+      # 25.08.201007:43
+      selector: div.dt:contains(".")
+      optional: true
       filters:
         - name: append
           args: " +03:00" # MSK
         - name: dateparse
-          args: "yyyy-MM-dd HH:mm:ss zzz"
+          args: "dd.MM.yyyyHH:mm zzz"
+    date:
+      text: "{{ if or .Result.date_today .Result.date_thisyear .Result.date_year }}{{ or .Result.date_today .Result.date_thisyear .Result.date_year }}{{ else }}now{{ end }}"
     size:
-      selector: td:nth-child(7)
-      remove: a
-    seeders:
-      selector: td:nth-child(5)
-    leechers:
-      selector: td:nth-child(6)
-    genre:
-      selector: div#cleft
+      selector: div.sz > span
       filters:
         - name: replace
-          args: ["Жанр:", ""]
-    description:
-      text: "{{ .Result.genre }}"
+          args: ["ТБ", "TB"]
+        - name: replace
+          args: ["ГБ", "GB"]
+        - name: replace
+          args: ["МБ", "MB"]
+        - name: replace
+          args: ["КБ", "KB"]
+    files:
+      selector: div.sz > span.sub
+    grabs:
+      selector: a[href$="snatched"]
+      optional: true
+      default: 0
+    seeders:
+      selector: div.up
+      optional: true
+      default: 0
+    leechers:
+      selector: div.dn
+      optional: true
+      default: 0
     downloadvolumefactor:
       case:
-        img[src="pic/diamond.png"]: 0
-        img[src="pic/freedownload.gif"]: 0
-        img[src="pic/silver.gif"]: 0.5
-        img[src="pic/bronze.gif"]: 0.75
+        circle[fill="url(#fo-gold-m)"]: 0
+        circle[fill="url(#fo-diamond-m)"]: 0
         "*": 1
     uploadvolumefactor:
       case:
-        img[src="pic/diamond.png"]: 2
+        circle[fill="url(#fo-diamond-m)"]: 2
         "*": 1
-# TBDev v2.1.12
+# engine n/a
