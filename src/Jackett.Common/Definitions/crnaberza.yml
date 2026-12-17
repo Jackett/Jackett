@@ -140,7 +140,7 @@ search:
       # auto adjusted by site account profile
       filters:
         - name: dateparse
-          args: "MMM d yyyy hh:mm tt"
+          args: "MMM d yyyyhh:mm tt"
     size:
       selector: td:nth-of-type(6)
     seeders:
