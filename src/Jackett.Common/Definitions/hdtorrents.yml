@@ -109,11 +109,12 @@ search:
     $raw: "{{ range .Categories }}category[]={{.}}&{{end}}"
     search: "{{ if .Query.IMDBID }}{{ .Query.IMDBID }}{{ else }}{{ .Keywords }}{{ end }}"
     # 0 All, 1 ActiveOnly, 2 DeadOnly, 5 Free, 6 50, 7 25, 8 75
-    active: "{{ if .Config.freeleech }}5{{ else }}0{{ end }}"
+    active: 0
     # 0 title, 3 title and descr, 1 genre, 2 imdb
-    options: 0
+    options: "{{ if .Query.IMDBID }}2{{ else }}0{{ end }}"
     order: "{{ .Config.sort }}"
     by: "{{ .Config.type }}"
+    free: "{{ if .Config.freeleech }}1{{ else }}{{ end }}"
 
   keywordsfilters:
     # manually url encode parenthesis to prevent "hacking" detection, remove . as not used in titles
@@ -125,7 +126,7 @@ search:
       args: ["\\)", "%29"]
 
   rows:
-    selector: "table.mainblockcontenttt > tbody > tr:has(td.mainblockcontent):not(:first-of-type){{ if .Config.freeleech }}:has(img[src=\"images/sign_free.png\"]){{ else }}{{ end }}"
+    selector: "table.mainblockcontenttt > tbody > tr:has(td.mainblockcontent):not(:first-of-type){{ if .Config.freeleech }}:has(img[src$=\"free.png\"]){{ else }}{{ end }}"
 
   fields:
     _has_freeleech:
