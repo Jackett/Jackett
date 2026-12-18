@@ -70,8 +70,8 @@ login:
   inputs:
     cookie: "{{ .Config.cookie }}"
   test:
-    path: index.php
-    selector: a[href="logout.php"]
+    path: torrents.php
+    selector: table.torrents
 
 search:
   paths:
@@ -119,11 +119,8 @@ search:
       selector: a[href^="details.php?id="]
       attribute: href
     download:
-      selector: a[href^="details.php?id="]
+      selector: a[href^="/download.php?id="]
       attribute: href
-      filters:
-        - name: replace
-          args: ["details", "download"]
     imdbid:
       selector: a[href*="imdb.com/title/tt"]
       attribute: href
