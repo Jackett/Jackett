@@ -204,7 +204,7 @@ search:
         - name: replace
           args: ["torrentimg/nocover.jpg", ""]
     size:
-      selector: td:nth-child(12)
+      selector: td:nth-child(13)
     date:
       # auto adjusted by site account profile
       selector: td:nth-child(8)
