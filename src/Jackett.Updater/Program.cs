@@ -386,6 +386,7 @@ namespace Jackett.Updater
                 "Definitions/darmowetorenty.yml", // migrated to C#
                 "Definitions/datascene.yml", // switch to *-API #8682
                 "Definitions/datatalli.yml",
+                "Definitions/deep-water-api.yml",
                 "Definitions/demonoid-clone.yml",
                 "Definitions/demonoid.yml",
                 "Definitions/demonsite.yml",
