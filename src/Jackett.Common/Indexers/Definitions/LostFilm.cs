@@ -15,6 +15,7 @@ using Jackett.Common.Utils;
 using Jackett.Common.Utils.Clients;
 using Newtonsoft.Json.Linq;
 using NLog;
+using static Jackett.Common.Models.IndexerConfig.ConfigurationData;
 
 namespace Jackett.Common.Indexers.Definitions
 {
@@ -126,7 +127,12 @@ namespace Jackett.Common.Indexers.Definitions
                    cacheService: cs,
                    configData: new ConfigurationDataCaptchaLogin())
         {
+            configData.AddDynamic(EpisodesWithSeasonPackKey, new BoolConfigurationItem("Also return separate episodes when a season pack is available") { Value = false });
         }
+
+        private const string EpisodesWithSeasonPackKey = "episodesWithSeasonPack";
+
+        private bool EpisodesWithSeasonPack => ((BoolConfigurationItem)configData.GetDynamic(EpisodesWithSeasonPackKey)).Value;
 
         private TorznabCapabilities SetCapabilities()
         {
@@ -548,11 +554,10 @@ namespace Jackett.Common.Indexers.Definitions
                             continue; // Can't match season by regex OR season not matches to a searched one
                         }
 
-                        // Stop parsing season episodes if season pack was required but it's not available yet.
+                        // No season pack (e.g. it was never released for a finished season): fall through and fetch each episode separately.
                         if (seasonButton.ClassList.Contains("inactive"))
                         {
-                            logger.Debug("> No season pack is found for S" + query.Season.ToString());
-                            break;
+                            logger.Debug("> No season pack is found for S" + query.Season.ToString() + ", fetching separate episodes");
                         }
                     }
 
@@ -579,13 +584,16 @@ namespace Jackett.Common.Indexers.Definitions
 
                         if (query.Season > 0)
                         {
-                            break; // Searched season was processed
+                            // Separate episodes are still needed when the client already has some of them and rejects the pack (#9955).
+                            // Only for a single season: for the whole series it would cost three requests per episode of every season.
+                            if (!EpisodesWithSeasonPack)
+                            {
+                                break; // Searched season was processed
+                            }
                         }
-
-                        // Skip parsing separate episodes if season pack was added
-                        if (seasonReleases.Count() > 0)
+                        else if (seasonReleases.Count() > 0)
                         {
-                            continue;
+                            continue; // Skip parsing separate episodes if season pack was added
                         }
                     }
 
@@ -651,6 +659,11 @@ namespace Jackett.Common.Indexers.Definitions
                         {
                             break;
                         }
+                    }
+
+                    if (seasonButton != null && query.Season > 0)
+                    {
+                        break; // Searched season was processed
                     }
                 }
             }
