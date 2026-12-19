@@ -27,6 +27,8 @@ namespace Jackett.Common.Indexers.Definitions
         public override string Id => "mejortorrent";
         public override string Name => "MejorTorrent";
         public override string Description => "MejorTorrent is a Public site - Hay veces que un torrent viene mejor! :)";
+
+        // for the latest domain go to https://privtr.ee/@MejorTorrent
         public override string SiteLink { get; protected set; } = "https://www48.mejortorrent.eu/";
         public override string[] LegacySiteLinks => new[]
         {
@@ -212,7 +214,7 @@ namespace Jackett.Common.Indexers.Definitions
 
             var qc = new NameValueCollection
             {
-                { "q", Regex.Replace(query.SearchTerm.Trim(), @"[\W]+", "%") }
+                { "q", query.SearchTerm.Trim() }
             };
 
             // We search in the first "PagesToSearch" pages
