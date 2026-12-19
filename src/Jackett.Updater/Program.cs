@@ -871,6 +871,7 @@ namespace Jackett.Updater
                 "Definitions/torrentoyunindir.yml",
                 "Definitions/torrentparadise.yml",
                 "Definitions/torrentproject.yml",
+                "Definitions/torrentproject2.yml",
                 "Definitions/torrentqq.yml",
                 "Definitions/torrentquest.yml",
                 "Definitions/torrentrex.yml",
