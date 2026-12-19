@@ -7,8 +7,6 @@ type: public
 encoding: UTF-8
 links:
   - https://www.torrentdownloads.pro/
-  - https://torrentdownloads.ninjaproxy1.com/
-  - https://torrentdownloads.proxyninja.org/
 legacylinks:
   - https://www.torrentdownloads.me/
   - https://www.torrentdownloads.info/
@@ -17,6 +15,8 @@ legacylinks:
   - https://torrentdownloads.unblockit.download/
   - https://torrentdownloads.unblockninja.com/
   - https://torrentdownloads.proxyninja.net/
+  - https://torrentdownloads.ninjaproxy1.com/
+  - https://torrentdownloads.proxyninja.org/
 
 caps:
   categorymappings:
