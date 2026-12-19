@@ -29,6 +29,7 @@ caps:
     - {id: "Audio [Lossless]", cat: Audio/Lossless, desc: "Audio [Lossless]"}
     - {id: Blu-ray Discs, cat: Movies/BluRay, desc: Blu-ray Discs}
     - {id: Bollywood, cat: Movies, desc: Bollywood}
+    - {id: "CAM/TS", cat: Movies, desc: "CAM/TS"}
     - {id: Comics, cat: Books/Comics, desc: Books Comics}
     - {id: DVD, cat: Movies/DVD, desc: Movies DVD}
     - {id: Documentary, cat: TV/Documentary, desc: Documentary}
