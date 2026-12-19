@@ -40,6 +40,8 @@ caps:
   allowrawsearch: true
 
 settings:
+  - name: info_flaresolverr
+    type: info_flaresolverr
   - name: primarydownloadlink
     type: select
     label: Primary Download link
