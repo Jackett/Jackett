@@ -899,6 +899,7 @@ namespace Jackett.Updater
                 "Definitions/tosky.yml",
                 "Definitions/totallykids.yml",
                 "Definitions/totheglorycookie.yml", // renamed totheglory2fa
+                "Definitions/tr4ker.yml",
                 "Definitions/trackeros-api.yml",
                 "Definitions/trackeros.yml", // switch to *-API #12808
                 "Definitions/trellas.yml", // renamed to magico
