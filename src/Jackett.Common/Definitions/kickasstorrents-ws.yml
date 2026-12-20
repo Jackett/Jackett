@@ -8,15 +8,12 @@ language: en-US
 type: public
 encoding: UTF-8
 links:
-  - https://kickass.ws/
+  - https://kickasst.net/
   - https://kickasstorrents.bz/
   - https://kkickass.com/
   - https://kkat.net/
-  - https://kick4ss.com/
-  - https://kickasst.net/
   - https://kickasstorrents.id/
   - https://thekat.cc/
-  - https://kattracker.com/
 legacylinks:
   - https://kickass.gg/
   - https://katcr.io/
@@ -29,7 +26,12 @@ legacylinks:
   - https://kickasstorrents.unblockninja.com/ # currently kickasstorrents-to proxy
   - https://kickass-kat.com/
   - https://kickass.sh/
+  - https://kattracker.com/
   - https://kickasshydra.dev/
+  - https://kickasskat.org/
+  - https://thekat.app/
+  - https://kickass.ws/
+  - https://kick4ss.com/
 
 caps:
   categorymappings:
