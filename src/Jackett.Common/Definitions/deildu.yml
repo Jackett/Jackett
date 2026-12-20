@@ -68,7 +68,7 @@ login:
     - selector: p.error
   test:
     path: index.php
-    selector: a[href^="/logout.php"]
+    selector: form[action="/logout.php"]
 
 search:
   paths:
@@ -109,8 +109,6 @@ search:
       selector: td.br-size
     files:
       selector: a.br-inline
-    grabs:
-      selector: td.br-done
     seeders:
       selector: td.br-seed
     leechers:
@@ -121,7 +119,7 @@ search:
         - name: append
           args: " +00:00" # GMT
         - name: dateparse
-          args: "yyyy-MM-ddHH:mm:ss zzz"
+          args: "yyyy-MM-ddHH:mm zzz"
     downloadvolumefactor:
       text: 0
     uploadvolumefactor:
