@@ -125,9 +125,23 @@ search:
       filters:
         - name: querystring
           args: tipus
+    _ishun:
+      selector: .box_alap_img > a
+      attribute: href
+      filters:
+        - name: querystring
+          args: tipus
+        - name: re_replace
+          args: ['^(xvid|dvd|dvd9|hd|xvidser|dvdser|hdser)_hun$', 'yes']
+        - name: re_replace
+          args: ['^(?!yes$).*$', '']
+    # Tag the Hungarian movie and TV categories with HUN, so Sonarr/Radarr recognise the language.
     title:
       selector: div[class^="torrent_txt"] > a
       attribute: title
+      filters:
+        - name: append
+          args: "{{ if .Result._ishun }} HUN{{ else }}{{ end }}"
     details:
       selector: div[class^="torrent_txt"] > a
       attribute: href
