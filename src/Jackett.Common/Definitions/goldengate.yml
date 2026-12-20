@@ -14,9 +14,9 @@ legacylinks:
 
 caps:
   categorymappings:
-    - {id: 263, cat: Movies/HD, desc: "Movie 720P"}
     - {id: 260, cat: Movies/HD, desc: "Movie 1080P"}
     - {id: 32, cat: Movies/HD, desc: "Movie HD"}
+    - {id: 268, cat: Movies/WEB-DL, desc: "Movie WEB"}
     - {id: 196, cat: Movies/UHD, desc: "Movie UHD"}
     - {id: 26, cat: Movies/HD, desc: "Movie HDR"}
     - {id: 208, cat: Movies/UHD, desc: "Movie 4 K"}
@@ -28,20 +28,24 @@ caps:
     - {id: 28, cat: Movies/SD, desc: "Movie SD"}
     - {id: 57, cat: TV/HD, desc: "Serien HD"}
     - {id: 257, cat: TV/HD, desc: "Serien HDR"}
+    - {id: 271, cat: TV/WEB-DL, desc: "Serien WEB"}
     - {id: 215, cat: TV/UHD, desc: "Serien UHD"}
     - {id: 59, cat: TV, desc: "Serien HD->Pack"}
     - {id: 203, cat: TV/UHD, desc: "Serien UHD Pack"}
     - {id: 56, cat: TV/SD, desc: "Serien DVD"}
     - {id: 60, cat: TV/SD, desc: "Serien SD"}
-    - {id: 183, cat: TV/Anime, desc: "Anime HD"}
-    - {id: 212, cat: TV/Anime, desc: "Anime Serie HD"}
+    - {id: 212, cat: TV/Anime, desc: "Anime Serie"}
+    - {id: 183, cat: TV/Anime, desc: "Anime Serie 1080p"}
+    - {id: 267, cat: Movies, desc: "Anime Film"}
     - {id: 189, cat: TV/Anime, desc: "Anime Serie"}
     - {id: 214, cat: TV/Anime, desc: "Anime UHD"}
     - {id: 213, cat: TV/Anime, desc: "Anime Pack HD"}
     - {id: 184, cat: TV/Anime, desc: "Anime SD"}
     - {id: 186, cat: TV/Anime, desc: "Anime 4K"}
-    - {id: 222, cat: Movies/HD, desc: "Kids HD"}
-    - {id: 259, cat: Movies/HD, desc: "Kids HDR"}
+    - {id: 270, cat: Movies/BluRay, desc: "Kids BluRay"}
+    - {id: 222, cat: Movies/HD, desc: "Kids 1080p"}
+    - {id: 269, cat: Movies/WEB-DL, desc: "Kids WEB"}
+    - {id: 259, cat: Movies/HD, desc: "Kids 720p"}
     - {id: 258, cat: Movies/UHD, desc: "Kids UHD"}
     - {id: 226, cat: Movies, desc: "TV Film"}
     - {id: 223, cat: TV, desc: "TV Serie"}
@@ -62,10 +66,14 @@ caps:
     - {id: 239, cat: Movies/DVD, desc: "Releaser DVD"}
     - {id: 245, cat: Movies/UHD, desc: "Releaser UHD"}
     - {id: 244, cat: Movies/BluRay, desc: "Releaser BD"}
+    - {id: 73, cat: XXX/x264, desc: "XXX HD"}
+    - {id: 76, cat: XXX/SD, desc: "XXX SD"}
+    - {id: 75, cat: XXX/Pack, desc: "XXX Pack"}
+    - {id: 113, cat: XXX/DVD, desc: "XXX DVD"}
     - {id: 221, cat: TV/Documentary, desc: "Doku HD"}
     - {id: 235, cat: TV/Documentary, desc: "Doku Serie"}
-    - {id: 218, cat: Console/Other, desc: "Game Nintendo Switch"}
     - {id: 120, cat: Console/PS3, desc: "Game PlayStation"}
+    - {id: 218, cat: Console/Other, desc: "Game Nintendo Switch"}
     - {id: 17, cat: PC/Games, desc: "Game PC"}
     - {id: 20, cat: Console/PSP, desc: "Game PSP"}
     - {id: 22, cat: Console/Wii, desc: "Game Wii"}
@@ -74,10 +82,6 @@ caps:
     - {id: 11, cat: PC/Mobile-Other, desc: "App Other"}
     - {id: 9, cat: PC, desc: "App Linux"}
     - {id: 10, cat: PC/Mac, desc: "App Mac"}
-    - {id: 73, cat: XXX/x264, desc: "XXX HD"}
-    - {id: 76, cat: XXX/SD, desc: "XXX SD"}
-    - {id: 75, cat: XXX/Pack, desc: "XXX Pack"}
-    - {id: 113, cat: XXX/DVD, desc: "XXX DVD"}
     - {id: 51, cat: TV/Sport, desc: "Sonstiges Sport"}
     - {id: 229, cat: Books/Mags, desc: "Sonstiges E-Paper"}
     - {id: 63, cat: Audio/Audiobook, desc: "Sonstiges A-Book"}
