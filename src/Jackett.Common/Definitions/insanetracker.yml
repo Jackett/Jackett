@@ -16,6 +16,7 @@ caps:
     - {id: 7, cat: TV/SD, desc: "Sorozat/Eng"}
     - {id: 39, cat: TV/HD, desc: "Sorozat/Eng/HD"}
     - {id: 46, cat: TV/UHD, desc: "Sorozat/Eng/UHD"}
+    - {id: 48, cat: TV/Sport, desc: "Sport/TV"}
     - {id: 41, cat: Movies/SD, desc: "Film/Hun/SD"}
     - {id: 27, cat: Movies/HD, desc: "Film/Hun/HD"}
     - {id: 44, cat: Movies/UHD, desc: "Film/Hun/UHD"}
