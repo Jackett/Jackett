@@ -263,6 +263,8 @@ namespace Jackett.Updater
                 "Definitions/alabala.yml", // switch to *-API
                 "Definitions/alein.yml",
                 "Definitions/alexfilm.yml",
+                "Definitions/alingpt.yml",
+                "Definitions/alingpt-api.yml",
                 "Definitions/alleenretail.yml",
                 "Definitions/anaschcc.yml",
                 "Definitions/angietorrents.yml",

@@ -264,7 +264,6 @@ Prior versions of Jackett are no longer supported.
  * Aidoru!Online
  * Aither
  * AlaBala
- * alingPT
  * AlphaRatio (AR)
  * AmigosShareClub (ASC)
  * Angel-of-Liberty
