@@ -56,7 +56,7 @@ settings:
 
 download:
   selectors:
-    - selector: button#magnet-button
+    - selector: .magnet-box
       attribute: data-link
       filters:
         - name: base64decode
