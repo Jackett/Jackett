@@ -288,6 +288,7 @@ namespace Jackett.Updater
                 "Definitions/arenabg.yml",
                 "Definitions/asgaard.yml",
                 "Definitions/ast4u.yml", // renamed to animeworld #10578
+                "Definitions/astratorrent.yml",
                 "Definitions/asylumshare.yml",
                 "Definitions/at12project.yml",
                 "Definitions/audiobookbay.yml", // migrated to C#
