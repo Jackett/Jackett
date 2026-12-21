@@ -218,6 +218,10 @@ caps:
     - {id: 1670, cat: Audio/Lossless, desc: " |- Отечественная поп-музыка"}
     - {id: 1746, cat: Audio/Lossless, desc: " |- Русский рок, метал"}
     - {id: 1669, cat: Audio/Lossless, desc: " |- Шансон, авторские, военные песни"}
+    - {id: 1759, cat: Audio/Lossless, desc: "Hi-Res форматы"}
+    - {id: 1762, cat: Audio/Lossless, desc: " |- Поп-музыка Hi-Res"}
+    - {id: 1760, cat: Audio/Lossless, desc: " |- Джаз и Блюз Hi-Res"}
+    - {id: 1761, cat: Audio/Lossless, desc: " |- Рок-музыка Hi-Res"}
     - {id: 1740, cat: Audio/Lossless, desc: " |- Музыка в формате (Hi-Res stereo)"}
     - {id: 1679, cat: Audio/Lossless, desc: " |- Зарубежная поп музыка (Lossless)"}
     - {id: 1680, cat: Audio/Lossless, desc: " |- Eurodance, Disco, Hi-NRG, Technopop (Lossless)"}
