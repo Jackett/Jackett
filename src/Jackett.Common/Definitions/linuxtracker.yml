@@ -346,9 +346,11 @@ caps:
     - {id: 1, cat: PC/ISO, desc: "Ubuntu Unity"}
     - {id: 2277, cat: PC/ISO, desc: "Ultimate Boot CD"}
     - {id: 569, cat: PC/ISO, desc: "Ultimate Edition"}
+    - {id: 65, cat: PC/ISO, desc: "UmbrelOS"}
     - {id: 2222, cat: PC/ISO, desc: "Univention Corporate Server"}
     - {id: 2149, cat: PC/ISO, desc: "Untangle NG Firewall"}
     - {id: 2173, cat: PC/ISO, desc: "Uruk GNU/Linux"}
+    - {id: 64, cat: PC/ISO, desc: "VaeVictis OS"}
     - {id: 2, cat: PC/ISO, desc: "VailuxOS"}
     - {id: 38, cat: PC/ISO, desc: "Valtux OS"}
     - {id: 579, cat: PC/ISO, desc: "Vector"}
@@ -363,6 +365,7 @@ caps:
     - {id: 2281, cat: PC/ISO, desc: "Web Security Dojo"}
     - {id: 2246, cat: PC/ISO, desc: "Whonix"}
     - {id: 2155, cat: PC/ISO, desc: "Wifislax"}
+    - {id: 63, cat: PC/ISO, desc: "XCP-ng"}
     - {id: 2251, cat: PC/ISO, desc: "XigmaNAS"}
     - {id: 2229, cat: PC/ISO, desc: "XiVa Studio"}
     - {id: 607, cat: PC/ISO, desc: "Xubuntu"}
