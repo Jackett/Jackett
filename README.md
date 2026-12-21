@@ -310,6 +310,7 @@ Prior versions of Jackett are no longer supported.
  * BlueTorrents
  * BlurayTracker
  * Blutopia (BLU)
+ * BookVault
  * Borgzelle [![(invite needed)][inviteneeded]](#)
  * Boxing Torrents
  * Brasil Tracker
