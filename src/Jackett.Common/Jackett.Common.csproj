@@ -29,7 +29,7 @@
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.16" />
     <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.16" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
-    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
