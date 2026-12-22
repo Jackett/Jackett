@@ -14,6 +14,7 @@ caps:
     - {id: 2002, cat: PC/ISO, desc: "4MLinux"}
     - {id: 17, cat: PC/ISO, desc: "Abora OS"}
     - {id: 13, cat: PC/ISO, desc: "Absolute"}
+    - {id: 67, cat: PC/ISO, desc: "AçorOS"}
     - {id: 2311, cat: PC/ISO, desc: "AlmaLinux OS"}
     - {id: 2003, cat: PC/ISO, desc: "Alpine Linux"}
     - {id: 2004, cat: PC/ISO, desc: "ALT Linux"}
@@ -256,6 +257,7 @@ caps:
     - {id: 2207, cat: PC/ISO, desc: "Pop!_OS"}
     - {id: 2106, cat: PC/ISO, desc: "Porteus"}
     - {id: 2107, cat: PC/ISO, desc: "Porteus Kiosk"}
+    - {id: 66, cat: PC/ISO, desc: "PorteuX"}
     - {id: 2209, cat: PC/ISO, desc: "PrimTux"}
     - {id: 2247, cat: PC/ISO, desc: "Project Trident"}
     - {id: 59, cat: PC/ISO, desc: "Proton OS"}
@@ -334,6 +336,7 @@ caps:
     - {id: 2271, cat: PC/ISO, desc: "Tsurugi Linux"}
     - {id: 26, cat: PC/ISO, desc: "TTOS Linux"}
     - {id: 2140, cat: PC/ISO, desc: "TurnKey"}
+    - {id: 68, cat: PC/ISO, desc: "TUXEDO OS"}
     - {id: 2206, cat: PC/ISO, desc: "UBOS"}
     - {id: 563, cat: PC/ISO, desc: "Ubuntu"}
     - {id: 2198, cat: PC/ISO, desc: "Ubuntu Budgie"}
