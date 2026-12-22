@@ -84,10 +84,10 @@ login:
     username: "{{ .Config.username }}"
     password: "{{ .Config.password }}"
   error:
-    - selector: td.embedded:contains("Login failed!")
+    - selector: td.embedded:contains("Login failed")
   test:
     path: my.php
-    selector: form[action="logout.php"]
+    selector: form[action$="logout.php"]
 
 search:
   paths:
@@ -104,7 +104,7 @@ search:
     # site does not support imdbid searching and does not display imdb links in results.
 
   rows:
-    selector: table.torrenttable tbody tr:has(a[href^="download.php"])
+    selector: table.ttable tbody tr:has(a[href^="download.php"]):not(tr.sticky)
 
   fields:
     category:
@@ -134,16 +134,16 @@ search:
         - name: dateparse
           args: "yyyy-MM-ddHH:mm:ss zzz"
     size:
-      selector: td:nth-last-child(5)
+      selector: td:nth-last-child(6)
     grabs:
-      selector: td:nth-last-child(4)
-    seeders:
       selector: td:nth-last-child(3)
+    seeders:
+      selector: td:nth-last-child(5)
     leechers:
-      selector: td:nth-last-child(2)
+      selector: td:nth-last-child(4)
     downloadvolumefactor:
       case:
-        img[src$="pic/freeload.png"]: 0
+        span.free: 0
         "*": 1
     uploadvolumefactor:
       text: 1
