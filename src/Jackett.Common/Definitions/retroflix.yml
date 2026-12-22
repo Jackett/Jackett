@@ -1,0 +1,139 @@
+---
+id: retroflix
+name: RetroFlix
+description: "RetroFlix is a Private site for Classic Movies / TV / General Releases"
+language: en-US
+type: private
+encoding: UTF-8
+requestDelay: 2.1
+links:
+  - https://retroflix.net/
+  - https://retroflix.club/
+
+caps:
+  # from https://retroflix.net/rss/torznab/api?t=caps&apikey=YOUR-API-KEY
+  categorymappings:
+    - {id: 2000, cat: Movies, desc: "Movies"}
+    - {id: 2030, cat: Movies/SD, desc: "Movies/SD"}
+    - {id: 2040, cat: Movies/HD, desc: "Movies/HD"}
+    - {id: 2045, cat: Movies/UHD, desc: "Movies/UHD"}
+    - {id: 2050, cat: Movies/BluRay, desc: "Movies/BluRay"}
+    - {id: 2070, cat: Movies/DVD, desc: "Movies/DVD"}
+    - {id: 3000, cat: Audio, desc: "Audio"}
+    - {id: 4000, cat: PC, desc: "PC"}
+    - {id: 4030, cat: PC/Mac, desc: "PC/Mac"}
+    - {id: 4040, cat: PC/Mobile-Other, desc: "PC/Mobile-Other"}
+    - {id: 4050, cat: PC/Games, desc: "PC/Games"}
+    - {id: 5000, cat: TV, desc: "TV"}
+    - {id: 5030, cat: TV/SD, desc: "TV/SD"}
+    - {id: 5040, cat: TV/HD, desc: "TV/HD"}
+    - {id: 5045, cat: TV/UHD, desc: "TV/UHD"}
+    - {id: 5060, cat: TV/Sport, desc: "TV/Sport"}
+    - {id: 5070, cat: TV/Anime, desc: "TV/Anime"}
+    - {id: 5080, cat: TV/Documentary, desc: "TV/Documentary"}
+    - {id: 6000, cat: XXX, desc: "XXX"}
+    - {id: 6045, cat: XXX/UHD, desc: "XXX/UHD"}
+    - {id: 6050, cat: XXX/Pack, desc: "XXX/Pack"}
+    - {id: 6060, cat: XXX/ImageSet, desc: "XXX/ImageSet"}
+    - {id: 6080, cat: XXX/SD, desc: "XXX/SD"}
+    - {id: 7000, cat: Books, desc: "Books"}
+    - {id: 7020, cat: Books/EBook, desc: "Books/EBook"}
+    - {id: 8000, cat: Other, desc: "Other"}
+
+  modes:
+    search: [q]
+    tv-search: [q, season, ep, imdbid]
+    movie-search: [q, imdbid]
+
+settings:
+  - name: apikey
+    type: text
+    label: API Key
+  - name: info_key
+    type: info
+    label: About your API key
+    default: "You can find your API Key by accessing your <a href=\"https://retroflix.net/feeds\" target=\"_blank\">RSS feeds</a> page and creating a new feed or accessing an existing one, then copying the Torznab API key from <b>Connect a client</b> section."
+
+login:
+  path: rss/torznab/api
+  method: get
+  inputs:
+    apikey: "{{ .Config.apikey }}"
+    t: search
+    limit: 1
+  error:
+    - selector: error
+      message:
+        selector: error[description]
+        attribute: description
+
+search:
+  paths:
+    - path: rss/torznab/api
+      method: get
+      response:
+        type: xml
+
+  inputs:
+    apikey: "{{ .Config.apikey }}"
+    t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
+    cat: "{{ join .Categories \",\" }}"
+    imdbid: "{{ .Query.IMDBID }}"
+    q: "{{ .Keywords }}"
+    limit: 100
+
+  rows:
+    selector: channel > item
+    filters:
+      - name: andmatch
+
+  fields:
+    category:
+      selector: "[name=category]"
+      attribute: value
+    title:
+      selector: title
+    description:
+      selector: description
+    details:
+      selector: comments
+    download:
+      selector: enclosure
+      attribute: url
+    infohash:
+      selector: "[name=infohash]"
+      attribute: value
+    imdbid:
+      selector: "[name=imdbid]"
+      attribute: value
+    tvdbid:
+      selector: "[name=tvdbid]"
+      attribute: value
+    date:
+      # Sat, 24 Oct 2026 07:29:31 +0000
+      selector: pubDate
+      filters:
+        - name: dateparse
+          args: "ddd, dd MMM yyyy HH:mm:ss zzz"
+    size:
+      selector: size
+    files:
+      selector: "[name=files]"
+      attribute: value
+      optional: true
+    grabs:
+      selector: "[name=grabs]"
+      attribute: value
+    seeders:
+      selector: "[name=seeders]"
+      attribute: value
+    leechers:
+      selector: "[name=peers]"
+      attribute: value
+    downloadvolumefactor:
+      selector: "[name=downloadvolumefactor]"
+      attribute: value
+    uploadvolumefactor:
+      selector: "[name=uploadvolumefactor]"
+      attribute: value
+# torznab xml
