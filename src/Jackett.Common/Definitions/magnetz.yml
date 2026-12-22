@@ -92,16 +92,16 @@ search:
     selector: rss > channel > item
 
   fields:
-    _category:
+    category_parent:
       selector: "[name=category]"
       attribute: value
-    _subcategory:
+    category_sub:
       # the second category attr, when present, is the more specific one (e.g. 5040 after 5000)
       selector: "[name=category]:nth-of-type(2)"
       attribute: value
       optional: true
     category:
-      text: "{{ if .Result._subcategory }}{{ .Result._subcategory }}{{ else }}{{ .Result._category }}{{ end }}"
+      text: "{{ if .Result.category_sub }}{{ .Result.category_sub }}{{ else }}{{ .Result.category_parent }}{{ end }}"
     title:
       selector: title
     details:
