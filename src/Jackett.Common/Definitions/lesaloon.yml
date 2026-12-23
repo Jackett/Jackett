@@ -31,6 +31,7 @@ caps:
     - {id: 13, cat: TV/Sport, desc: "Sports"}
     - {id: 14, cat: Other, desc: "Autres"}
     - {id: 15, cat: TV, desc: "Séries québécoises"}
+    - {id: 16, cat: Movies, desc: "Films québécois"}
 
   modes:
     search: [q]
