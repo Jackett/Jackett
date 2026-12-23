@@ -98,6 +98,9 @@ login:
       attribute: value
   error:
     - selector: div > font[color="#FF0000"]
+    - selector: td:contains("Two-factor code")
+      message:
+        text: "Your HD-Torrents account has 2FA enabled. Use the 2FA version of this indexer."
   test:
     path: /
     selector: a[href^="logout.php?check_hash="]
