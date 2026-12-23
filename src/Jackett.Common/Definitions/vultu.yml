@@ -45,17 +45,13 @@ settings:
     default: false
 
 login:
+  # returns "401 Unauthorized, check your credentials" if apikey is invalid
   path: torznab/api
   method: get
   inputs:
     apikey: "{{ .Config.apikey }}"
     t: search
     limit: 1
-  error:
-    - selector: error
-      message:
-        selector: error[description]
-        attribute: description
 
 search:
   paths:
