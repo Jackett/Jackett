@@ -81,21 +81,16 @@ search:
     selector: channel > item
 
   fields:
-    # every item has the parent category first and then the subcategory, so look for the subcategories first
+    category_parent:
+      selector: "[name=category]"
+      attribute: value
+    category_sub:
+      # the second category attr is the more specific one, unless it is the site's own (100000+) or 5070, appended below
+      selector: "[name=category]:nth-of-type(2):not([value^=\"100\"]):not([value=\"5070\"])"
+      attribute: value
+      optional: true
     category:
-      case:
-        "[name=category][value=\"2045\"]": 2045
-        "[name=category][value=\"2040\"]": 2040
-        "[name=category][value=\"2030\"]": 2030
-        "[name=category][value=\"5045\"]": 5045
-        "[name=category][value=\"5040\"]": 5040
-        "[name=category][value=\"5030\"]": 5030
-        "[name=category][value=\"4050\"]": 4050
-        "[name=category][value=\"2000\"]": 2000
-        "[name=category][value=\"3000\"]": 3000
-        "[name=category][value=\"4000\"]": 4000
-        "[name=category][value=\"5070\"]": 5070
-        "[name=category][value=\"5000\"]": 5000
+      text: "{{ if .Result.category_sub }}{{ .Result.category_sub }}{{ else }}{{ .Result.category_parent }}{{ end }}"
     # anime movies are in both Movies and TV/Anime
     category|append:
       selector: "[name=category][value=\"5070\"]"
@@ -114,15 +109,12 @@ search:
     imdbid:
       selector: "[name=imdbid]"
       attribute: value
-      optional: true
     tmdbid:
       selector: "[name=tmdbid]"
       attribute: value
-      optional: true
     tvdbid:
       selector: "[name=tvdbid]"
       attribute: value
-      optional: true
     year:
       selector: "[name=year]"
       attribute: value
@@ -147,7 +139,6 @@ search:
       selector: "[name=seeders]"
       attribute: value
     leechers:
-      # not peers, which already includes the seeders
       selector: "[name=leechers]"
       attribute: value
     downloadvolumefactor:
