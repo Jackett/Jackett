@@ -84,8 +84,6 @@ search:
 
   rows:
     selector: channel > item
-    filters:
-      - name: andmatch
 
   fields:
     category:
