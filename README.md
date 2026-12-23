@@ -672,6 +672,7 @@ Prior versions of Jackett are no longer supported.
  * Vault network
  * VC-Lib [![(invite needed)][inviteneeded]](#)
  * VietMediaF
+ * vultu
  * White Angel
  * WinterSakura [![(invite needed)][inviteneeded]](#)
  * World-In-HD [![(invite needed)][inviteneeded]](#)
