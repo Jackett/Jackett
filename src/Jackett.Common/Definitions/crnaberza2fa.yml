@@ -94,7 +94,7 @@ login:
     cookie: "{{ .Config.cookie }}"
   test:
     path: /
-    selector: a[href*="wp-login.php?action=logout"]
+    selector: form[action="/logout"]
 
 search:
   paths:
@@ -112,7 +112,7 @@ search:
 
   fields:
     category:
-      selector: a[href*="/t/?category"]
+      selector: a[href*="/t?category"]
       attribute: href
       filters:
         - name: querystring
@@ -127,18 +127,18 @@ search:
       selector: a[href*="/download/"]
       attribute: href
     date:
-      # Jan 25 2026<br>05:59 PM
-      selector: td:nth-of-type(4)
+      # 2026-03-12 14:06
+      selector: td[data-m="added"]
       # auto adjusted by site account profile
       filters:
         - name: dateparse
-          args: "MMM d yyyyhh:mm tt"
+          args: "yyyy-dd-MM HH:mm"
     size:
-      selector: td:nth-of-type(6)
+      selector: td[data-m="size"]
     seeders:
-      selector: td:nth-of-type(7)
+      selector: td[data-m="up"]
     leechers:
-      selector: td:nth-of-type(8)
+      selector: td[data-m="down"]
     downloadvolumefactor:
       case:
         "span.text-green-300:contains(\"Free Leech\")": 0
