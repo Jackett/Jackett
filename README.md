@@ -544,7 +544,6 @@ Prior versions of Jackett are no longer supported.
  * PThome [![(invite needed)][inviteneeded]](#)
  * PTLGS [![(invite needed)][inviteneeded]](#)
  * PTSBAO (烧包)
- * PTSKIT
  * PTTey [![(invite needed)][inviteneeded]](#)
  * PTtime
  * PTYING (樱花)
@@ -603,6 +602,7 @@ Prior versions of Jackett are no longer supported.
  * SportsCult
  * SportsHD
  * SpringSunday (SSD) [![(invite needed)][inviteneeded]](#)
+ * StageAbove (PTSKIT)
  * Stellarwinds
  * Superbits (SBS)
  * Swarmazon

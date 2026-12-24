@@ -1,0 +1,143 @@
+---
+id: stageabove-api
+replaces:
+  - ptskit
+  - ptskit-api
+name: StageAbove (API)
+description: "StageAbove (PTSKIT) is a CHINESE Private Torrent Tracker for MOVIES / TV / GENERAL"
+language: zh-CN
+type: private
+encoding: UTF-8
+requestDelay: 2
+links:
+  - https://www.stageabove.top/
+legacylinks:
+  - https://www.ptskit.org/
+
+caps:
+  categorymappings:
+    - {id: 1, cat: TV/Other, desc: "短剧 Short Drama"}
+    - {id: 2, cat: Audio/Audiobook, desc: "有声书 Audiobooks"}
+    - {id: 3, cat: Movies, desc: "电影 Movies"}
+    - {id: 4, cat: TV, desc: "剧集 TV Series"}
+    - {id: 5, cat: TV/Anime, desc: "动漫 Anime"}
+    - {id: 6, cat: Books/Comics, desc: "漫画 Manga"}
+    - {id: 7, cat: Console, desc: "游戏 Games"}
+    - {id: 8, cat: Audio, desc: "音乐 Music"}
+    - {id: 9, cat: TV/Sport, desc: "体育 Sports"}
+    - {id: 10, cat: TV/Documentary, desc: "纪录片 Documentaries"}
+    - {id: 11, cat: Audio/Video, desc: "MV MusicVideo"}
+    - {id: 12, cat: Other, desc: "其他Other"}
+
+  modes:
+    search: [q]
+    tv-search: [q, season, ep]
+    movie-search: [q]
+    book-search: [q]
+
+settings:
+  - name: apikey
+    type: text
+    label: API Token
+  - name: info_apikey
+    type: info
+    label: About your API Token
+    default: "Find/Generate an API token from your <a href=\"https://www.stageabove.top/profile?section=security\" target=\"_blank\">StageAbove</a> account control panel."
+  - name: passkey
+    type: text
+    label: Passkey
+  - name: info_passkey
+    type: info
+    label: About your Passkey
+    default: "Find the Passkey from your account control panel."
+  - name: freeleech
+    type: checkbox
+    label: Filter freeleech only
+    default: false
+#  - name: sort
+#    type: select
+#    label: Sort requested from site
+#    default: "-id"
+#    options:
+#      "-id": created
+#      "-seeders": seeders
+#      "-size": size
+#      "-times_completed": grabs
+  - name: info_activity
+    type: info
+    label: Account Inactivity
+    default: "Account retention rules:<ol><li>Permanent retention | Stage Master (Lv.9) and above are exempt from automatic bans and cleanup.</li><li>Permanent retention after parking | VIP (Lv.10) and above keep permanent retention after parking.</li><li>Parked and inactive | Automatically banned after 180 days.</li><li>Recent activity | Automatically banned after 30 days.</li><li>Registered but unused | Automatically banned after 30 days.</li></ol>"
+
+login:
+  # returns "401 Unauthorized, check your credentials" if apikey is invalid
+  path: api/torrents
+  method: get
+  inputs:
+    per_page: 1
+
+search:
+  paths:
+    - path: api/torrents
+      response:
+        type: json
+
+  headers:
+    Authorization: ["Bearer {{ .Config.apikey }}"]
+
+  inputs:
+    # docs not found, category filter not working
+#    $raw: "{{ range .Categories }}&categories[]={{.}}{{end}}"
+    search: "{{ .Keywords }}"
+    # docs not found, sort not working
+#    sorts: "{{ .Config.sort }}"
+    per_page: 100
+
+  keywordsfilters:
+    # the site stores dotted release names but the title filter matches on words
+    - name: re_replace
+      args: ["\\.", " "]
+
+  rows:
+    selector: "data.items{{ if .Config.freeleech }}:not(promotion.down_multiplier:contains(1)):not(promotion.down_multiplier:contains(.)){{ else }}{{ end }}"
+
+  fields:
+    category:
+      selector: category
+    _id:
+      selector: id
+    title:
+      selector: name
+    details:
+      text: "{{ .Config.sitelink }}torrents/{{ .Result._id }}"
+    download:
+      selector: download_url
+    poster:
+      selector: cover
+    description:
+      selector: small_descr
+    size:
+      selector: size
+    seeders:
+      selector: seeders
+    leechers:
+      selector: leechers
+    grabs:
+      selector: times_completed
+    date:
+      # "added": "2026-10-15T22:08:30+08:00" is returned by Newtonsoft.Json.Linq as 10/16/2026 03:08:30
+      selector: added
+      filters:
+        - name: append
+          args: " +00:00" # GMT
+        - name: dateparse
+          args: "MM/dd/yyyy HH:mm:ss zzz"
+    downloadvolumefactor:
+      selector: promotion.down_multiplier
+    uploadvolumefactor:
+      selector: promotion.up_multiplier
+    minimumratio:
+      text: 1.0
+    minimumseedtime:
+      # 1 day (as seconds = 24 x 60 x 60)
+      text: 86400
+# JSON API

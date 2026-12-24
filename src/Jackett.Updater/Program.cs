@@ -710,6 +710,8 @@ namespace Jackett.Updater
                 "Definitions/ptlsp.yml",
                 "Definitions/ptmsg.yml",
                 "Definitions/ptorrent.yml", // renamed to pornxlab
+                "Definitions/ptskit.yml", // removed
+                "Definitions/ptskit-api.yml", // renamed to stageabove-api
                 "Definitions/ptvicomo.yml",
                 "Definitions/purovicio.yml",
                 "Definitions/puurhollands.yml",
@@ -729,7 +731,6 @@ namespace Jackett.Updater
                 "Definitions/reelflix.yml", // switch to *-API #8682
                 "Definitions/renegade.yml",
                 "Definitions/resurrectthenet.yml",
-                "Definitions/retroflix.yml", // migrated to C#
                 "Definitions/rgu.yml",
                 "Definitions/rmhd.yml",
                 "Definitions/rns.yml", // site merged with audiobooktorrents
