@@ -85,7 +85,7 @@ search:
     type: "{{ .Config.type }}"
 
   rows:
-    selector: div[role="row"]:not(div.pin):has(a[href^="download.php?id="])
+    selector: div[role="row"]:has(a[href^="download.php?id="])
 
   fields:
     categorydesc:
@@ -118,9 +118,11 @@ search:
           args: ["Сегодня", "Today "]
         - name: replace
           args: ["Вчера", "Yesterday "]
+        - name: append
+          args: " +03:00" # MSK
         - name: fuzzytime
     date_thisyear:
-      # 15 декабря23:30
+      # 5 декабря23:30
       selector: div.dt:not(:contains("Сегодня")):not(:contains("Вчера")):not(:contains("."))
       optional: true
       filters:
@@ -151,7 +153,7 @@ search:
         - name: append
           args: " +03:00" # MSK
         - name: dateparse
-          args: "dd MMMMHH:mm zzz"
+          args: "d MMMM HH:mm zzz"
     date_year:
       # 25.08.201007:43
       selector: div.dt:contains(".")
