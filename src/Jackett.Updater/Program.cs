@@ -710,6 +710,8 @@ namespace Jackett.Updater
                 "Definitions/ptlsp.yml",
                 "Definitions/ptmsg.yml",
                 "Definitions/ptorrent.yml", // renamed to pornxlab
+                "Definitions/ptskit.yml", // removed
+                "Definitions/ptskit-api.yml", // renamed to stageabove-api
                 "Definitions/ptvicomo.yml",
                 "Definitions/purovicio.yml",
                 "Definitions/puurhollands.yml",
