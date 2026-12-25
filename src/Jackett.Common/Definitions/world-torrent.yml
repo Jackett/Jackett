@@ -13,7 +13,7 @@ encoding: UTF-8
 # to fetch current domain use https://www.torrent-site.my/
 links:
   - https://darkfox.rocks/
-  - https://www.vidlox.mom/
+  - https://vidlox.rocks/
   - https://www.wikibox.mom/
   - https://www.sharkibox.mom/
   - https://www.worldivx.mom/
@@ -70,6 +70,8 @@ legacylinks:
   - https://ww3-vidlox.officiel.cc/
   - https://ww4-vidlox.officiel.cc/
   - https://www.vidlox.ws/
+  - https://vidlox.officiel.cc/
+  - https://www.vidlox.mom/
   # Wikibox
   - https://wikibox.ws/
   - https://ww1.fit/wikibox/
