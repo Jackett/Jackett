@@ -240,7 +240,7 @@ search:
           args: ["лет", "years"]
         - name: timeago
     size:
-      selector: span.rls-size
+      selector: span.is-size
     seeders:
       selector: span.is-seed
     leechers:
