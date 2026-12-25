@@ -41,7 +41,6 @@ settings:
 
 login:
   # returns "401 Unauthorized, check your credentials" if apikey is invalid
-login:
   path: api/torznab
   method: get
   inputs:
