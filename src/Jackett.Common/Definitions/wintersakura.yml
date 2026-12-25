@@ -211,4 +211,4 @@ search:
     description:
       selector: td.rowfollow:nth-child(2)
       remove: a, b, font, img, span
-# NexusPHP v1.8.7 2023-09-04
+# NexusPHP v1.10.3 2026-08-02
