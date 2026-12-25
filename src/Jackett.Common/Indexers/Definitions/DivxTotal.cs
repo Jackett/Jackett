@@ -56,6 +56,8 @@ namespace Jackett.Common.Indexers.Definitions
         private const string DownloadLink = "/download_tt.php";
         private const int MaxNrOfResults = 100;
         private const int MaxPageLoads = 3;
+        private const int MaxLanguageLookups = 8;
+        private const string ReadMovieAudio = "ReadMovieAudio";
 
         private static class DivxTotalCategories
         {
@@ -87,6 +89,8 @@ namespace Jackett.Common.Indexers.Definitions
         {
             var matchWords = new BoolConfigurationItem("Match words in title") { Value = true };
             configData.AddDynamic("MatchWords", matchWords);
+            configData.AddDynamic(ReadMovieAudio, new BoolConfigurationItem(
+                "Read explicit Castilian audio from movie details (up to 8 lookups per search)") { Value = false });
 
             configData.AddDynamic("flaresolverr", new DisplayInfoConfigurationItem("FlareSolverr", "This site may use Cloudflare DDoS Protection, therefore Jackett requires <a href=\"https://github.com/Jackett/Jackett#configuring-flaresolverr\" target=\"_blank\">FlareSolverr</a> to access it."));
         }
@@ -139,6 +143,9 @@ namespace Jackett.Common.Indexers.Definitions
             // we remove parts from the original query
             newQuery = ParseQuery(newQuery);
             var qc = new NameValueCollection { { "s", newQuery.SearchTerm } };
+            var readMovieAudio = !string.IsNullOrWhiteSpace(newQuery.SearchTerm)
+                && ((BoolConfigurationItem)configData.GetDynamic(ReadMovieAudio)).Value;
+            var languageLookups = readMovieAudio ? new Dictionary<string, bool>() : null;
 
             var page = 1;
             IHtmlDocument htmlDocument = null;
@@ -171,7 +178,7 @@ namespace Jackett.Common.Indexers.Definitions
                     {
                         try
                         {
-                            var rels = await ParseReleasesAsync(row, newQuery, matchWords);
+                            var rels = await ParseReleasesAsync(row, newQuery, matchWords, languageLookups);
                             if (rels.Any())
                             {
                                 releases.AddRange(rels);
@@ -233,7 +240,7 @@ namespace Jackett.Common.Indexers.Definitions
             return content;
         }
 
-        private async Task<List<ReleaseInfo>> ParseReleasesAsync(IParentNode row, TorznabQuery query, bool matchWords)
+        private async Task<List<ReleaseInfo>> ParseReleasesAsync(IParentNode row, TorznabQuery query, bool matchWords, Dictionary<string, bool> languageLookups)
         {
             var releases = new List<ReleaseInfo>();
 
@@ -267,6 +274,12 @@ namespace Jackett.Common.Indexers.Definitions
                     cat == DivxTotalCategories.Peliculas3D || cat == DivxTotalCategories.PeliculasDvdr)
                 {
                     var movieRelease = ParseMovieRelease(query, title, detailsStr, cat, publishDate, sizeStr);
+                    if (languageLookups != null
+                        && !Regex.IsMatch(movieRelease.Title, @"\b(?:castellano|castilian|es[-_]es)\b", RegexOptions.IgnoreCase)
+                        && await HasCastilianDetailsAsync(detailsStr, languageLookups))
+                    {
+                        movieRelease.Title += " AUDIO CASTELLANO";
+                    }
                     releases.Add(movieRelease);
                 }
                 else
@@ -278,6 +291,91 @@ namespace Jackett.Common.Indexers.Definitions
             }
 
             return releases;
+        }
+
+        private async Task<bool> HasCastilianDetailsAsync(string detailsUrl, Dictionary<string, bool> lookups)
+        {
+            if (lookups.TryGetValue(detailsUrl, out var cached))
+                return cached;
+
+            if (lookups.Count >= MaxLanguageLookups
+                || !Uri.TryCreate(detailsUrl, UriKind.Absolute, out var details)
+                || !Uri.TryCreate(SiteLink, UriKind.Absolute, out var site)
+                || details.Scheme != site.Scheme || details.Host != site.Host || details.Port != site.Port)
+                return false;
+
+            // Reserve a request even on error, so an unavailable site cannot grow the lookup budget.
+            lookups[detailsUrl] = false;
+            try
+            {
+                var document = ParseHtmlIntoDocument(await LoadWebPageAsync(detailsUrl));
+                return lookups[detailsUrl] = HasCastilianAudio(document);
+            }
+            catch (Exception ex)
+            {
+                // A failed enrichment must not discard the ordinary search result.
+                logger.Debug(ex, "DivxTotal: could not read movie audio metadata");
+                return false;
+            }
+        }
+
+        private static bool IsExplicitCastilian(string text)
+        {
+            var labels = (text ?? string.Empty).Split(new[] { '/', ',', ';', '|', '+' }, StringSplitOptions.RemoveEmptyEntries);
+            return labels.Any(label => Regex.IsMatch(label.Trim(),
+                @"^(?:castellano|castilian|es[-_]es|español (?:de )?españa)$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        }
+
+        private static bool? ReadEditionLanguage(IElement row)
+        {
+            var cell = row.QuerySelector("td:first-child");
+            if (cell == null)
+                return null;
+            if (!string.IsNullOrWhiteSpace(cell.TextContent))
+                return IsExplicitCastilian(cell.TextContent);
+
+            var images = cell.QuerySelectorAll("img");
+            if (images.Length == 0)
+                return null;
+            return images.Any(image => IsExplicitCastilian(image.GetAttribute("alt"))
+                || IsExplicitCastilian(image.GetAttribute("title"))
+                || Regex.IsMatch(image.GetAttribute("src") ?? string.Empty,
+                    @"/themes/DivxTotal/css/images/ES\.png(?:\?.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        }
+
+        private static bool HasCastilianAudio(IHtmlDocument document)
+        {
+            var selected = GetDownloadLink(document);
+            if (string.IsNullOrWhiteSpace(selected))
+                return false;
+
+            // A row describes a particular edition only when the download belongs to it.
+            var rows = document.QuerySelectorAll("table.rwd-table tr")
+                .Where(row => row.QuerySelector("td") != null && row.QuerySelector("a[href], a[data-src]") != null)
+                .ToArray();
+            var matching = rows.Where(row => string.Equals(GetDownloadLink(row), selected, StringComparison.Ordinal)).ToArray();
+            if (matching.Length == 1 && (rows.Length > 1 || ReadEditionLanguage(matching[0]).HasValue))
+                return ReadEditionLanguage(matching[0]) == true;
+
+            // Some pages have one edition and a separate native download button.
+            // Never use the page-wide language for multiple possible editions.
+            var links = document.QuerySelectorAll($"a[href*=\"{DownloadLink}\"]")
+                .Select(anchor => anchor.GetAttribute("href")).Distinct(StringComparer.Ordinal).ToArray();
+            if (rows.Length != 1 || links.Length != 1 || matching.Length > 1)
+                return false;
+
+            var edition = ReadEditionLanguage(rows[0]);
+            if (edition.HasValue)
+                return edition.Value;
+
+            var labels = document.QuerySelectorAll(".info-item .tagitem")
+                .Where(label => string.Equals(label.TextContent.Trim().TrimEnd(':').Trim(), "Idioma", StringComparison.OrdinalIgnoreCase))
+                .Select(label => label.NextElementSibling?.TextContent)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            return labels.Length == 1 && IsExplicitCastilian(labels[0]);
         }
 
         private async Task<List<ReleaseInfo>> ParseSeriesReleaseAsync(TorznabQuery query, string detailsStr, string cat, DateTime publishDate)
