@@ -123,7 +123,8 @@ caps:
     - {id: 1177, cat: Movies, desc: " |- Отечественная Классика (HD, FHD, UHD)"}
     - {id: 319, cat: Movies, desc: " |- Зарубежная Классика (SD)"}
     - {id: 678, cat: Movies, desc: " |- Зарубежная Классика (DVD)"}
-    - {id: 885, cat: Movies, desc: " |- Зарубежная Классика (HD, FHD, UHD, 3D)"}
+    - {id: 885, cat: Movies, desc: " |- Зарубежная Классика (HD, FHD, 3D)"}
+    - {id: 1383, cat: Movies, desc: " |- Зарубежная Классика (UHD)"}
     - {id: 908, cat: Movies, desc: " |- Старые Отечественные Фильмы (SD)"}
     - {id: 1310, cat: Movies, desc: " |- Старые Отечественные Фильмы (DVD)"}
     - {id: 909, cat: Movies, desc: " |- Старые Отечественные Фильмы (HD, FHD, UHD)"}

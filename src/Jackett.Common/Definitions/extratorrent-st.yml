@@ -58,6 +58,7 @@ caps:
     - {id: Movies, cat: Movies, desc: Movies}
     - {id: Music, cat: Audio, desc: Music}
     - {id: Music videos, cat: Audio/Video, desc: Music Videos}
+    - {id: Music video, cat: Audio/Video, desc: Music Video}
     - {id: NDS, cat: Console/NDS, desc: Games NDS}
     - {id: Non-Fiction, cat: Books/EBook, desc: Non-Fiction}
     - {id: Other Applications, cat: PC, desc: Other Applications}
