@@ -188,4 +188,4 @@ search:
     description:
       selector: td:nth-child(2)
       remove: a, b, font, img, span
-# NexusPHP v1.10.0 2026-02-01
+# NexusPHP v1.10.3 2026-08-02
