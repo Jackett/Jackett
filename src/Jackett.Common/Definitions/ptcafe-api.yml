@@ -138,4 +138,4 @@ search:
       selector: promotion_info.up_multiplier
     minimumratio:
       text: 0.8
-# JSON API NexusPHP v1.10.2 2026-04-11
+# JSON API NexusPHP v1.10.3 2026-08-02

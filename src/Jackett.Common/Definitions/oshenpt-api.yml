@@ -139,4 +139,4 @@ search:
       selector: promotion_info.down_multiplier
     uploadvolumefactor:
       selector: promotion_info.up_multiplier
-# NexusPHP v1.9.9 2025-10-02
+# NexusPHP v1.10.3 2026-08-02
