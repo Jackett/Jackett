@@ -155,8 +155,8 @@ search:
     _internal:
       selector: internal
       case:
-        0: "{{ .False }}"
-        1: "{{ .True }}"
+        False: "{{ .False }}"
+        True: "{{ .True }}"
     description:
       text: "{{ if .Result._internal }}Internal{{ else }}{{ end }}{{ if and .Result._internal .Result.genre }} | {{ else }}{{ end }}{{ .Result.genre }}"
     seeders:
@@ -206,4 +206,4 @@ search:
     minimumseedtime:
       # 7 days (as seconds = 7 x 24 x 60 x 60)
       text: 604800
-# json UNIT3D 8.1.3 (custom)
+# json UNIT3D 8.3.6 (custom)
