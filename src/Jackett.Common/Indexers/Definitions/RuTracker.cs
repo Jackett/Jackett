@@ -1543,10 +1543,10 @@ namespace Jackett.Common.Indexers.Definitions
             var queryCollection = new NameValueCollection();
 
             var searchString = query.SearchTerm;
-            //  replace any space, special char, etc. with % (wildcard)
+            // replace any space or special char with a single space (multi-word AND search)
             if (!string.IsNullOrWhiteSpace(searchString))
             {
-                searchString = new Regex("[^a-zA-Zа-яА-ЯёЁ0-9]+").Replace(searchString, "%");
+                searchString = new Regex("[^a-zA-Zа-яА-ЯёЁ0-9]+").Replace(searchString, " ");
             }
 
             if (!string.IsNullOrWhiteSpace(configData.SearchByUploader.Value))
@@ -1561,8 +1561,6 @@ namespace Jackett.Common.Indexers.Definitions
             }
             else // use the normal search
             {
-                searchString = searchString.Replace("-", " ");
-
                 if (query.Season is > 0)
                 {
                     searchString += " ТВ | Сезон: " + query.Season;

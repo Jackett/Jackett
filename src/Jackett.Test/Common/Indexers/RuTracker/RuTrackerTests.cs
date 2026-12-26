@@ -1,6 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Net;
+using System.Text;
+using System.Threading.Tasks;
+using FluentAssertions;
 using Jackett.Common.Models;
+using Jackett.Test.TestHelpers;
+using NLog;
 using NUnit.Framework;
 
 namespace Jackett.Test.Common.Indexers.RuTracker
@@ -14,6 +20,30 @@ namespace Jackett.Test.Common.Indexers.RuTracker
             var titleParser = new Jackett.Common.Indexers.Definitions.RuTracker.TitleParser();
 
             return titleParser.Parse(title, category, stripCyrillicLetters, moveAllTagsToEndOfReleaseTitle, moveFirstTagsToEndOfReleaseTitle, addRussianToTitle);
+        }
+
+        [Test]
+        public async Task TestSearchUrlUsesSpaceSeparatorAsync()
+        {
+            // windows-1251 code page is not registered by default on .NET Core
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+            const string searchTerm = "Кирпичи дискография";
+            // RuTracker dropped support for '%' as a wildcard, so multi-word queries must be
+            // joined with spaces (url-encoded as '+' by WebUtility.UrlEncode).
+            var expectedUrl = "https://rutracker.org/forum/tracker.php?nm=" + WebUtility.UrlEncode(searchTerm);
+
+            var webClient = new TestWebClient();
+            webClient.RegisterRequestCallback(expectedUrl, "rutracker-search-empty.html");
+
+            var indexer = new Jackett.Common.Indexers.Definitions.RuTracker(
+                null, webClient, LogManager.GetCurrentClassLogger(), null, new TestCacheService());
+
+            var result = await indexer.ResultsForQuery(
+                new TorznabQuery { QueryType = "search", SearchTerm = searchTerm }, false);
+
+            // If the URL still used '%' separators, the mock URL wouldn't match and this test would throw.
+            result.Releases.Should().BeEmpty();
         }
     }
 
