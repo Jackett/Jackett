@@ -56,7 +56,8 @@ namespace Jackett.Common.Indexers.Definitions
 
         private string LoginUrl => SiteLink + "login";
 
-        // http://www.lostfilm.tv/login
+        private string LoginApiUrl => SiteLink + "ajaxik.users.php";
+
         private string ApiUrl => SiteLink + "ajaxik.php";
 
         // http://www.lostfilm.tv/new
@@ -189,22 +190,23 @@ namespace Jackett.Common.Indexers.Definitions
             // Performing Logout is required to invalidate previous session otherwise the `{"error":1,"result":"ok"}` will be returned.
             await Logout();
 
+            // The login page calls encodeURIComponent before serializing the form.
             var data = new Dictionary<string, string>
             {
                 { "act", "users" },
                 { "type", "login" },
-                { "mail", configData.Username.Value },
-                { "pass", configData.Password.Value },
+                { "mail", Uri.EscapeDataString(configData.Username.Value) },
+                { "pass", Uri.EscapeDataString(configData.Password.Value ?? string.Empty) },
                 { "rem", "1" }
             };
 
             if (!string.IsNullOrWhiteSpace(configData.CaptchaText.Value))
             {
                 data.Add("need_captcha", "1");
-                data.Add("captcha", configData.CaptchaText.Value);
+                data.Add("captcha", Uri.EscapeDataString(configData.CaptchaText.Value));
             }
 
-            var result = await RequestLoginAndFollowRedirect(ApiUrl, data, CookieHeader, true, SiteLink, ApiUrl, true);
+            var result = await RequestLoginAndFollowRedirect(LoginApiUrl, data, CookieHeader, true, SiteLink, LoginUrl, true);
             await ConfigureIfOK(result.Cookies, result.ContentString != null && result.ContentString.Contains("\"success\":true"), () =>
             {
                 var errorMessage = result.ContentString;
