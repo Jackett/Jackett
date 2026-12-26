@@ -857,6 +857,7 @@ namespace Jackett.Updater
                 "Definitions/torrent9clone.yml", // renamed to torrent9-tel #15217
                 "Definitions/torrentavenue-api.yml", // renamed to torrenthaven #16892
                 "Definitions/torrentbomb.yml",
+                "Definitions/torrentbyte.yml",
                 "Definitions/torrentcontrol.yml",
                 "Definitions/torrentcore.yml",
                 "Definitions/torrentcouch.yml",

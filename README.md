@@ -157,7 +157,6 @@ Prior versions of Jackett are no longer supported.
  * torrent.by
  * torrent-pirat
  * Torrent9
- * TorrentByte
  * TorrentDownload
  * TorrentGalaxyClone
  * TorrentKitty
