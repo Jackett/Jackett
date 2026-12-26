@@ -405,7 +405,6 @@ Prior versions of Jackett are no longer supported.
  * HD-Torrents (HDT) [![(invite needed)][inviteneeded]](#)
  * HD-UNiT3D
  * HDArea (HDA)
- * HDBao
  * HDBits [![(invite needed)][inviteneeded]](#)
  * HDChina (HDWing) [![(invite needed)][inviteneeded]](#)
  * HDCiTY (HDC)
