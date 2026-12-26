@@ -460,7 +460,7 @@ namespace Jackett.Common.Indexers.Definitions
                 ? ParseUtil.GetBytes(moreinfo[1].QuerySelector("p")?.TextContent ?? string.Empty)
                 : GuessSize(quality, category);
 
-            var release = GenerateRelease(cleanReleaseTitle + year + '.' + quality + tags + lang, link, downloadLink, category, DateTime.Now, size);
+            var release = GenerateRelease(cleanReleaseTitle + year + '.' + CleanQuality(quality) + tags + lang, link, downloadLink, category, DateTime.Now, size);
 
             releases.Add(release);
         }
@@ -523,11 +523,11 @@ namespace Jackett.Common.Indexers.Definitions
 
                 if (episodeTitle.IsNullOrWhiteSpace())
                 {
-                    release = GenerateRelease(cleanReleaseTitle + '.' + season + episodeNumber + '.' + quality + tags + lang, link, downloadLink, category, episodePublishDate, size);
+                    release = GenerateRelease(cleanReleaseTitle + '.' + season + episodeNumber + '.' + CleanQuality(quality) + tags + lang, link, downloadLink, category, episodePublishDate, size);
                 }
                 else
                 {
-                    release = GenerateRelease(cleanReleaseTitle + '.' + season + episodeNumber + '.' + episodeTitle + '.' + quality + tags + lang, link, downloadLink, category, episodePublishDate, size);
+                    release = GenerateRelease(cleanReleaseTitle + '.' + season + episodeNumber + '.' + episodeTitle + '.' + CleanQuality(quality) + tags + lang, link, downloadLink, category, episodePublishDate, size);
                 }
 
                 releases.Add(release);
@@ -910,7 +910,21 @@ namespace Jackett.Common.Indexers.Definitions
 
             tags.RemoveAll(tag => tag.Equals(quality, StringComparison.OrdinalIgnoreCase));
 
-            return string.Join(".", tags);
+            if (tags.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return "." + string.Join(".", tags);
+        }
+
+        private static string CleanQuality(string quality)
+        {
+            return quality?.ToLowerInvariant() switch
+            {
+                "4k" => "2160p",
+                _ => quality
+            };
         }
 
         private async Task<string> GetProtectedDownloadUrlAsync(int contentId, string contentType)
@@ -932,7 +946,7 @@ namespace Jackett.Common.Indexers.Definitions
                 return null;
             }
 
-            var genResult = JsonConvert.DeserializeObject<Newtonsoft.Json.Linq.JObject>(genResponse.ContentString);
+            var genResult = JsonConvert.DeserializeObject<JObject>(genResponse.ContentString);
             if (genResult?["success"]?.Value<bool>() != true)
             {
                 return null;
