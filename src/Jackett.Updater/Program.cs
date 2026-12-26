@@ -502,6 +502,7 @@ namespace Jackett.Updater
                 "Definitions/hdai.yml",
                 "Definitions/hdatmos.yml",
                 "Definitions/hdbao.yml",
+                "Definitions/hdbao-api.yml",
                 "Definitions/hdbc.yml", // renamed to hdbitscom
                 "Definitions/hdbits.yml",
                 "Definitions/hdbitscom.yml",
