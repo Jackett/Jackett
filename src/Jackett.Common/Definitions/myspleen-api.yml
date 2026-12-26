@@ -1,0 +1,153 @@
+---
+id: myspleen-api
+name: MySpleen (API)
+description: "MySpleen is a Private Torrent Tracker for TV / COMEDY / ANIMATION / 80-90’S VHS NOSTALGIA"
+language: en-US
+type: private
+encoding: UTF-8
+links:
+  - https://www.myspleen.org/
+
+caps:
+  # From https://www.myspleen.org/api.php?t=caps
+  categorymappings:
+    - {id: 2000, cat: Movies, desc: "Movies"}
+    - {id: 100035, cat: Movies, desc: "Movies"}
+    - {id: 5000, cat: TV, desc: "TV"}
+    - {id: 100031, cat: TV, desc: "Adult Swim"}
+    - {id: 100030, cat: TV, desc: "Animation"}
+    - {id: 100025, cat: TV, desc: "Cartoon Network"}
+    - {id: 100003, cat: TV, desc: "Comedy"}
+    - {id: 100026, cat: TV, desc: "Comedy Central"}
+    - {id: 100033, cat: TV, desc: "Fan Edits"}
+    - {id: 100034, cat: TV, desc: "G4techTV"}
+    - {id: 100024, cat: TV, desc: "MST3K"}
+    - {id: 100028, cat: TV, desc: "MTV"}
+    - {id: 100029, cat: TV, desc: "Nick"}
+    # The API lists this under TV; keep the existing MySpleen indexer's mapping.
+    - {id: 100020, cat: Other, desc: "Other"}
+    - {id: 100036, cat: TV, desc: "Rage"}
+    - {id: 100037, cat: TV, desc: "Star Trek"}
+    - {id: 100032, cat: TV, desc: "Star Wars"}
+    - {id: 100038, cat: TV, desc: "WOC"}
+
+  modes:
+    search: [q]
+    tv-search: [q, season, ep]
+    movie-search: [q]
+
+settings:
+  - name: apikey
+    type: password
+    label: API Key
+  - name: info_key
+    type: info
+    label: About your API key
+    default: "Create an API key in your MySpleen Profile. The key is shown only once, and API keys require Super User status or above. Jackett may display the key unmasked in its settings."
+  - name: info_limits
+    type: info
+    label: API limits
+    default: "Per key: 30 searches per hour and 300 per day; 10 downloads per hour and 25 per day. RSS feed checks also count as searches. Each search returns at most 50 results and only the newest 100 matches are available. Limits apply across apps; limit errors may appear as empty results."
+  - name: info_peers
+    type: info
+    label: Peer counts
+    default: "This definition may show zero leechers because the API reports total peers rather than a separate leecher count."
+
+login:
+  path: api.php
+  method: get
+  inputs:
+    apikey: "{{ .Config.apikey }}"
+    t: search
+    limit: 1
+  error:
+    - selector: error
+      message:
+        selector: error[description]
+        attribute: description
+
+search:
+  paths:
+    - path: api.php
+      response:
+        type: xml
+
+  # The API advertises keyword search. Jackett combines the title, season,
+  # and episode into .Keywords for TV searches before sending the request.
+  inputs:
+    apikey: "{{ .Config.apikey }}"
+    t: search
+    q: "{{ .Keywords }}"
+    cat: '{{ join .Categories "," }}'
+    limit: 50
+
+  rows:
+    selector: rss > channel > item
+
+  fields:
+    _category_parent:
+      selector: "[name=category]"
+      attribute: value
+    _category_specific:
+      selector: "[name=category] ~ [name=category]"
+      attribute: value
+      optional: true
+    category:
+      text: "{{ if .Result._category_specific }}{{ .Result._category_specific }}{{ else }}{{ .Result._category_parent }}{{ end }}"
+    title:
+      selector: title
+    details:
+      selector: comments
+      optional: true
+    download:
+      selector: enclosure
+      attribute: url
+    date:
+      selector: pubDate
+    _size_attr:
+      selector: "[name=size]"
+      attribute: value
+      optional: true
+    _size_element:
+      selector: size
+      optional: true
+    _size_enclosure:
+      selector: enclosure
+      attribute: length
+      optional: true
+    _size_fallback:
+      text: "{{ if .Result._size_element }}{{ .Result._size_element }}{{ else }}{{ .Result._size_enclosure }}{{ end }}"
+    size:
+      text: "{{ if .Result._size_attr }}{{ .Result._size_attr }}{{ else }}{{ .Result._size_fallback }}{{ end }}"
+    files:
+      selector: "[name=files]"
+      attribute: value
+      optional: true
+    infohash:
+      selector: "[name=infohash]"
+      attribute: value
+      optional: true
+    seeders:
+      selector: "[name=seeders]"
+      attribute: value
+      optional: true
+    # The API reports total peers but no separate leecher count. Cardigann
+    # cannot use the total peers field to calculate leechers.
+    grabs:
+      selector: "[name=grabs]"
+      attribute: value
+      optional: true
+    downloadvolumefactor:
+      selector: "[name=downloadvolumefactor]"
+      attribute: value
+      optional: true
+    uploadvolumefactor:
+      selector: "[name=uploadvolumefactor]"
+      attribute: value
+      optional: true
+      default: "1"
+    minimumratio:
+      selector: "[name=minimumratio]"
+      attribute: value
+      optional: true
+# Torznab XML API
