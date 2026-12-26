@@ -10,14 +10,7 @@ links:
 
 caps:
   categorymappings:
-    - {id: 157, cat: TV/Documentary, desc: "Doku 1080p"}
-    - {id: 167, cat: TV/Documentary, desc: "Doku 2160p"}
-    - {id: 156, cat: TV/Documentary, desc: "Doku 720p"}
-    - {id: 165, cat: TV/Documentary, desc: "Doku Pack 1080p"}
-    - {id: 164, cat: TV/Documentary, desc: "Doku Pack 720p"}
-    - {id: 163, cat: TV/Documentary, desc: "Doku Pack SD"}
-    - {id: 135, cat: TV/Documentary, desc: "Doku Packs 2160p"}
-    - {id: 155, cat: TV/Documentary, desc: "Doku SD x264/x265"}
+    - {id: 171, cat: TV/Documentary, desc: "Doku"}
     - {id: 152, cat: Books/EBook, desc: "E-Books"}
     - {id: 168, cat: Movies/Other, desc: "Filme Anime"}
     - {id: 103, cat: Movies/BluRay, desc: "Filme Blu-Ray"}
