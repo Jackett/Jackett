@@ -371,7 +371,6 @@ Prior versions of Jackett are no longer supported.
  * ExoticaZ (YourExotic)
  * Explosiv-World (E-W)
  * ExtremeBits
- * F1Carreras
  * FANO.IN [![(invite needed)][inviteneeded]](#)
  * Fappaizuri
  * Femdomcult
