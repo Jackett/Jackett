@@ -86,6 +86,13 @@ search:
   keywordsfilters:
     - name: diacritics
       args: replace
+    # strip season and/or ep so searches return "2. serie" / "2. seria" packs
+    - name: re_replace
+      args: ["(?i)\\s*\\b(?:[SE]\\d{1,4}){1,2}\\b", ""]
+    - name: re_replace
+      args: ["\\s{2,}", " "]
+    - name: re_replace
+      args: ["^\\s+|\\s+$", ""]
 
   rows:
     selector: table.lista > tbody > tr > td > table.lista > tbody > tr:has(a[href^="download.php?id="])
@@ -101,20 +108,30 @@ search:
       selector: a[href^="details.php?id="]
       attribute: title
       filters:
+        - name: diacritics
+          args: replace
+        - name: re_replace
+          args: ["\\s{2,}", " "]
         - name: re_replace
           args: ["^VA\\s*\\|", "VA -"]
         - name: re_replace
-          args: ["^.*? \\/\\s*|^.*? \\|\\s*", ""]
-        - name: re_replace
           args: ["\\|\\s*\\d+\\% CSFD\\.cz\\/|\\s*=*\\s*CSFD\\s*\\d+\\%|\\s*CSFD\\s*=*\\s*\\d+\\%|\\s*CSFD", ""]
+        - name: re_replace
+          args: ["\\s+\\/\\s*$", ""]
+        - name: re_replace
+          args: ["\\s+\\/\\s*[^\\x00-\\x7F][^(\\[]*", " "]
+        - name: re_replace
+          args: ["(?i)\\s+[\\/|]\\s*(?=(?:CZ|SK|EN|DE|FR|TV-?Rip|Web-?Rip|WEB-?DL|BD-?Rip|BR-?Rip|DVD-?Rip|HDTV|SATRip|Blu-?Ray|Remux|HEVC|[xh]26[45]|SBS|4K|\\d{3,4}p)\\b|\\d{1,2}x\\d{2}\\b|S\\d{1,2}\\b|\\d{1,2}\\.?\\s*seri)", " "]
+        - name: re_replace
+          args: ["^(?:[^(\\[]|\\((?!(?:19|20)\\d{2}|(?i)\\s*(?:CZ|SK|EN|DE|FR|PL|RU|JA|KO|ES|IT|SPA|NOR|ET|MULTI)\\b)[^)]*\\))*(?:\\s+\\/\\s*|\\s*\\/\\s+|\\s+\\|\\s*)", ""]
         - name: re_replace
           args: ["(\\d{1})\\s*\\.*\\s*az*\\s*(\\d{2,})\\s*\\.*\\s(?i)serie\\.*", "S0$1-S$2"]
         - name: re_replace
-          args: ["(\\d{1})\\s*\\.*\\s*az*\\s*(\\d{1})\\s*\\.*\\s(?i)serie\\.*", "S0$1-S$2"]
+          args: ["(\\d{1})\\s*\\.*\\s*az*\\s*(\\d{1})\\s*\\.*\\s(?i)serie\\.*", "S0$1-S0$2"]
         - name: re_replace
           args: ["(?i)serie\\s*(\\d{1})\\s*\\.*\\s*az*\\s*(\\d{2,})\\s*\\.*", "S0$1-S$2"]
         - name: re_replace
-          args: ["(?i)serie\\s*(\\d{1})\\s*\\.*\\s*az*\\s*(\\d{1})\\s*\\.*", "S0$1-S$2"]
+          args: ["(?i)serie\\s*(\\d{1})\\s*\\.*\\s*az*\\s*(\\d{1})\\s*\\.*", "S0$1-S0$2"]
         - name: re_replace
           args: ["(?i)season\\,*\\s*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{2,})", "S0$1-S$2"]
         - name: re_replace
@@ -144,45 +161,80 @@ search:
         - name: re_replace
           args: [" PES (\\d{4}) Seasson", " PES $1 Season"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{2,})\\,*\\s*(?i)serie\\)*", " S0$1-S$2"]
+          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{2,})\\,*\\s*(?i)serie\\b\\)*", " S0$1-S$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{1})\\,*\\s*(?i)serie\\)*", " S0$1-S0$2"]
+          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{1})\\,*\\s*(?i)serie\\b\\)*", " S0$1-S0$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{2,})\\.*\\s*(?i)serie\\)*", " S$1"]
+          args: ["\\s\\(*(\\d{2,})\\.*\\s*(?i)serie\\b\\)*", " S$1"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\s*\\.*\\-*\\,*\\+*\\s*(\\d{2,})\\.*\\s(?i)serie\\)*", " S0$1-S$2"]
+          args: ["\\s\\(*(\\d{1})\\s*\\.*\\s*[-+,]\\s*(\\d{2,})\\.*\\s*(?i)serie\\b\\)*", " S0$1-S$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\s*\\.*\\-*\\,*\\+*\\s*(\\d{1})\\.*\\s(?i)serie\\)*", " S0$1-S0$2"]
+          args: ["\\s\\(*(\\d{1})\\s*\\.*\\s*[-+,]\\s*(\\d{1})\\.*\\s*(?i)serie\\b\\)*", " S0$1-S0$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\.*\\s*(?i)serie\\)*", " S0$1"]
+          args: ["\\s\\(*(\\d{1})\\.*\\s*(?i)serie\\b\\)*", " S0$1"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{2,})\\,*\\s*(?i)seria\\)*", " S0$1-S$2"]
+          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{2,})\\,*\\s*(?i)seria\\b\\)*", " S0$1-S$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{1})\\,*\\s*(?i)seria\\)*", " S0$1-S0$2"]
+          args: ["\\s\\(*(\\d{1})\\,\\s*\\d{1}\\,\\s*(\\d{1})\\,*\\s*(?i)seria\\b\\)*", " S0$1-S0$2"]
         - name: re_replace
           args: ["\\s\\d{2,}\\.*\\s*(?i)seria\\s\\((?i)s(\\d{2,})", " (S$1"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\s*\\.*\\-*\\,*\\+*\\s*(\\d{2,})\\.*\\s(?i)seria\\)*", " S0$1-S$2"]
+          args: ["\\s\\(*(\\d{1})\\s*\\.*\\s*[-+,]\\s*(\\d{2,})\\.*\\s*(?i)seria\\b\\)*", " S0$1-S$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\s*\\.*\\-*\\,*\\+*\\s*(\\d{1})\\.*\\s(?i)seria\\)*", " S0$1-S0$2"]
+          args: ["\\s\\(*(\\d{1})\\s*\\.*\\s*[-+,]\\s*(\\d{1})\\.*\\s*(?i)seria\\b\\)*", " S0$1-S0$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{2,})\\.*\\s*(?i)seria\\)*", " S$1"]
+          args: ["(?i)\\b(\\d{1})\\.?\\s*a\\s*(\\d{1})\\.?\\s*(?:serie|seria|sezona|rada)\\b", "S0$1-S0$2"]
         - name: re_replace
-          args: ["\\s\\(*(\\d{1})\\.*\\s*(?i)seria\\)*", " S0$1"]
+          args: ["\\s\\(*(\\d{2,})\\.*\\s*(?i)seria\\b\\)*", " S$1"]
+        - name: re_replace
+          args: ["\\s\\(*(\\d{1})\\.*\\s*(?i)seria\\b\\)*", " S0$1"]
         - name: re_replace
           args: ["\\s\\d{1}\\.*\\s*(?i)seria\\s*\\((?i)s(\\d{1})", " (S0$1"]
         - name: re_replace
-          args: ["(\\d{2,})\\.*\\s*(?i)serii\\)*", "S01-S$1"]
+          args: ["\\s\\(*(\\d{1})\\s*\\.*\\s*[-+,]\\s*(\\d{2,})\\.*\\s*(?i)(?:sezona|rada)\\b\\)*", " S0$1-S$2"]
         - name: re_replace
-          args: ["(\\d{1})\\.*\\s*(?i)serii\\)*", "S01-S0$1"]
+          args: ["\\s\\(*(\\d{1})\\s*\\.*\\s*[-+,]\\s*(\\d{1})\\.*\\s*(?i)(?:sezona|rada)\\b\\)*", " S0$1-S0$2"]
+        - name: re_replace
+          args: ["\\s\\(*(\\d{2,})\\.*\\s*(?i)(?:sezona|rada)\\b\\)*", " S$1"]
+        - name: re_replace
+          args: ["\\s\\(*(\\d{1})\\.*\\s*(?i)(?:sezona|rada)\\b\\)*", " S0$1"]
+        - name: re_replace
+          args: ["(?i)\\b(?:serie|seria|sezona|rada)\\s*(\\d{1})\\s*[-+,]\\s*(?:\\d{1,2}\\s*[-+,]\\s*)*(\\d{2,})\\b", "S0$1-S$2"]
+        - name: re_replace
+          args: ["(?i)\\b(?:serie|seria|sezona|rada)\\s*(\\d{1})\\s*[-+,]\\s*(?:\\d{1}\\s*[-+,]\\s*)*(\\d{1})\\b", "S0$1-S0$2"]
+        - name: re_replace
+          args: ["(?i)\\b(?:serie|seria|sezona|rada)\\s*(\\d{2,})\\b", "S$1"]
+        - name: re_replace
+          args: ["(?i)\\b(?:serie|seria|sezona|rada)\\s*(\\d{1})\\b", "S0$1"]
+        - name: re_replace
+          args: ["(\\d{2,})\\.*\\s*(?i)serii\\b\\)*", "S01-S$1"]
+        - name: re_replace
+          args: ["(\\d{1})\\.*\\s*(?i)serii\\b\\)*", "S01-S0$1"]
         - name: re_replace
           args: ["(?i)pouze (\\d{1})\\-(\\d{2,})", "pouze S0$1-S$2"]
         - name: re_replace
           args: ["(?i)pouze (\\d{1})\\-(\\d{1})", "pouze S0$1-S0$2"]
         - name: re_replace
-          args: ["(?i)komplet (\\d{1})\\-(\\d{2,})", "komplet S0$1-S$2"]
+          args: ["(?i)komplet (\\d{1})\\-(\\d{2,})(?:\\s+seri[ae]\\b)?", "komplet S0$1-S$2"]
         - name: re_replace
-          args: ["(?i)komplet (\\d{1})\\-(\\d{1})", "komplet S0$1-S0$2"]
+          args: ["(?i)komplet (\\d{1})\\-(\\d{1})(?:\\s+seri[ae]\\b)?", "komplet S0$1-S0$2"]
+        - name: re_replace
+          args: ["(?i)\\b(\\d{2})x(\\d{2})\\b", "S$1E$2"]
+        - name: re_replace
+          args: ["(?i)\\b(\\d{1})x(\\d{2})\\b", "S0$1E$2"]
+        - name: re_replace
+          args: ["(?i)\\b(S\\d{2})\\s+\\1\\b", "$1"]
+        - name: re_replace
+          args: ["([\\)\\]])([\\(\\[])", "$1 $2"]
+        - name: re_replace
+          args: ["(?i)\\b(720|1080|2160)p(?:HD|LQ|HQ)\\b", "$1p"]
+        - name: re_replace
+          args: ["(?i)\\b1080p\\s+(?:FullHD|FHD)(?:-[LH]Q)?\\b", "1080p"]
+        - name: re_replace
+          args: ["(?i)\\b(?:FullHD|FHD)(?:-[LH]Q)?\\b", "1080p"]
+        - name: re_replace
+          args: ["\\s{2,}", " "]
+        - name: trim
     details:
       selector: a[href^="details.php?id="]
       attribute: href
