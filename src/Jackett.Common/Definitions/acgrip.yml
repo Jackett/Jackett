@@ -21,36 +21,40 @@ settings: []
 
 search:
   paths:
-    - path: /
+    - path: .xml
+      response:
+        type: xml
+
   inputs:
     term: "{{ .Keywords }}"
 
   rows:
-    selector: tbody tr
+    selector: rss > channel > item
 
   fields:
     category:
       text: 1
     title:
-      selector: td.title > span.title a
+      selector: title
     details:
-      selector: td.title > span.title a
-      attribute: href
+      selector: link
     download:
-      selector: td.action a
-      attribute: href
+      selector: enclosure
+      attribute: url
     size:
-      selector: td.size
+      selector: :nth-last-child(2)
+    date:
+      # Sun, 27 Dec 2026 03:10:12 +0000
+      selector: pubDate
+      filters:
+        - name: dateparse
+          args: "ddd, dd MMM yyyy HH:mm:ss zzz"
     seeders:
       text: 1
     leechers:
       text: 1
-    date:
-      # unix
-      selector: td.date time
-      attribute: datetime
     downloadvolumefactor:
       text: 0
     uploadvolumefactor:
       text: 1
-# engine n/a
+# rss xml
