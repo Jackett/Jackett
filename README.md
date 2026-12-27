@@ -402,7 +402,7 @@ Prior versions of Jackett are no longer supported.
  * HD-Olimpo [![(invite needed)][inviteneeded]](#)
  * HD-Only (HDO)
  * HD-Space (HDS)
- * HD-Torrents (HDT) [![(invite needed)][inviteneeded]](#)
+ * HD-Torrents (HDT)
  * HD-UNiT3D
  * HDArea (HDA)
  * HDBits [![(invite needed)][inviteneeded]](#)
