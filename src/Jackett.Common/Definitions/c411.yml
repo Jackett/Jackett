@@ -8,6 +8,7 @@ encoding: UTF-8
 requestDelay: 4.1 # rate limit: 15req/min
 links:
   - https://c411.org/
+  - https://c411.tw/
 legacylinks:
   - https://staging-68d548c5bd4.c411.org/
 
