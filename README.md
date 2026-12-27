@@ -107,7 +107,6 @@ Prior versions of Jackett are no longer supported.
  * EBook Bay (EBB)
  * EpubLibre
  * ExtraTorrent.st
- * EZTV
  * FileMood
  * Free JAV Torrent
  * HDRTorrent
