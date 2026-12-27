@@ -6,10 +6,11 @@ language: tr-TR
 type: private
 encoding: UTF-8
 links:
-  - https://turktorrent.us/
+  - https://turktorrent.net/
 legacylinks:
   - http://turktorrent1.in/
   - http://turktorrent.us/
+  - https://turktorrent.us/
 
 caps:
   categorymappings:
