@@ -442,6 +442,8 @@ namespace Jackett.Updater
                 "Definitions/extremetorrents.yml",
                 "Definitions/extremlymtorrents.yml",
                 "Definitions/exttorrents.yml",
+                "Definitions/eztv.yml",
+                "Definitions/eztvl.yml",
                 "Definitions/f1carreras-api.yml",
                 "Definitions/f1gp.yml", // renamed to Sportz247
                 "Definitions/falkonvisionteam.yml",
