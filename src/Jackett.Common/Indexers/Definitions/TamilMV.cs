@@ -29,7 +29,7 @@ namespace Jackett.Common.Indexers.Definitions
         public override string Id => "tamilmv";
         public override string Name => "1TamilMV";
         public override string Description => "1TamilMV is a Public Indian torrent tracker for Tamil, Telugu, Hindi, Malayalam, and Kannada releases.";
-        public override string SiteLink { get; protected set; } = "https://www.1tamilmv.de/";
+        public override string SiteLink { get; protected set; } = "https://www.1tamilmv.nl/";
         // use https://www.1tamilmv.fi to find the current URL
         public override string[] LegacySiteLinks => new[]
         {
@@ -44,6 +44,7 @@ namespace Jackett.Common.Indexers.Definitions
             "https://www.1tamilmv.ceo/",
             "https://www.1tamilmv.money/",
             "https://www.1tamilmv.fr/",
+            "https://www.1tamilmv.de/",
         };
 
         public override string Language => "ta-IN";
