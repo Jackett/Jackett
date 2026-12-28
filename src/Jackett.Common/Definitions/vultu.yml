@@ -82,7 +82,7 @@ search:
       attribute: value
     category_sub:
       # the second category attr is the more specific one, unless it is the site's own (100000+) or 5070, appended below
-      selector: "[name=category]:nth-of-type(2):not([value^=\"100\"]):not([value=\"5070\"])"
+      selector: "[name=category] ~ [name=category]:not([value^=\"100\"]):not([value=\"5070\"])"
       attribute: value
       optional: true
     category:

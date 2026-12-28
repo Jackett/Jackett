@@ -112,7 +112,7 @@ search:
       attribute: value
     category_sub:
       # the second category attr, when present, is the more specific one (e.g. 5060 after 5000)
-      selector: "[name=category]:nth-of-type(2)"
+      selector: "[name=category] ~ [name=category]"
       attribute: value
       optional: true
     category:
