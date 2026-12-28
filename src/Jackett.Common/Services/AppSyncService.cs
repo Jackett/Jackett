@@ -444,21 +444,26 @@ namespace Jackett.Common.Services
 
             var arrClient = _arrClients[app.Type];
             JObject template = null;
-            for (var i = 0; i < plan.Actions.Count; i++)
+            var total = plan.Actions.Count(ChangesTheApp);
+            var current = 0;
+            foreach (var action in plan.Actions)
             {
                 // stop if the user changed the app. If it is still enabled, there is another sync requested
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var action = plan.Actions[i];
                 var actionResult = ToResult(action);
                 result.Indexers.Add(actionResult);
+                if (!ChangesTheApp(action))
+                    continue;
+
+                current++;
                 lock (_stateLock)
                 {
                     _progress = new AppSyncProgress
                     {
                         Name = actionResult.Name,
-                        Current = i + 1,
-                        Total = plan.Actions.Count
+                        Current = current,
+                        Total = total
                     };
                 }
 
@@ -494,8 +499,6 @@ namespace Jackett.Common.Services
                         case AppSyncActionType.Delete:
                             await DeleteIndexerAsync(app, connection, action, cancellationToken).ConfigureAwait(false);
                             break;
-                        default:
-                            continue;
                     }
 
                     _logger.Info($"App sync: {app.Name}: {action.Type} {action.Name}");
@@ -507,6 +510,9 @@ namespace Jackett.Common.Services
                 }
             }
         }
+
+        private static bool ChangesTheApp(AppSyncAction action) =>
+            action.Type != AppSyncActionType.AlreadyExists && action.Type != AppSyncActionType.Excluded;
 
         private async Task<AppSyncPlan> BuildPlanAsync(AppSyncApp app, ArrConnection connection, string apiKeyHash,
                                                        CancellationToken cancellationToken)

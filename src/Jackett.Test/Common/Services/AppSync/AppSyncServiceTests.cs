@@ -661,6 +661,31 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task ProgressCountsOnlyTheChangesAsync()
+        {
+            _indexers.Add("added", 5000);
+            _indexers.Add("a-manual", 5000);
+            _indexers.Add("excluded", 5000);
+            _arr.AddRemote("Mine", "http://jackett:9117/api/v2.0/indexers/a-manual/results/torznab/");
+            var request = Request();
+            request.ExcludedIndexers = new List<string> { "excluded" };
+            var id = await AddEnabledAppAsync(request);
+            AppSyncProgress progress = null;
+            _arr.OnWrite = _ =>
+            {
+                progress = _service.GetApps().Single().Progress;
+                return Task.CompletedTask;
+            };
+
+            await _service.SyncAsync(id);
+
+            Assert.AreEqual("added (Jackett)", progress.Name);
+            Assert.AreEqual(1, progress.Current);
+            Assert.AreEqual(1, progress.Total);
+            Assert.AreEqual(3, LastResult().Indexers.Count);
+        }
+
+        [Test]
         public async Task EditingAnAppCancelsItsRunningSyncAsync()
         {
             _indexers.Add("foo", 5000);
