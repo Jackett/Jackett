@@ -56,7 +56,8 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _handler.Reply(HttpStatusCode.OK, "{\"appName\":\"Radarr\"}");
 
-            AssertError("Expected Sonarr, but the app identifies itself as Radarr", () => _client.TestConnectionAsync(Connection()));
+            AssertError("Expected Sonarr, but the app identifies itself as Radarr",
+                        () => _client.TestConnectionAsync(Connection()));
         }
 
         [TestCase(null)]
@@ -73,9 +74,9 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public async Task GetIndexersReadsTheFieldsAsync()
         {
-            _handler.Reply(HttpStatusCode.OK, new JArray(
-                Indexer(7, OldUrl, 5000, 5070),
-                JObject.Parse("{\"id\":8,\"name\":\"Other\",\"fields\":[{\"name\":\"baseUrl\"},{\"name\":\"categories\",\"value\":null}]}")));
+            var other = JObject.Parse(
+                "{\"id\":8,\"name\":\"Other\",\"fields\":[{\"name\":\"baseUrl\"},{\"name\":\"categories\",\"value\":null}]}");
+            _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(7, OldUrl, 5000, 5070), other));
 
             var indexers = await _client.GetIndexersAsync(Connection());
 
@@ -138,11 +139,12 @@ namespace Jackett.Test.Common.Services.AppSync
         public async Task UpdateChangesOnlyTheRequiredFieldsAsync()
         {
             var current = Indexer(7, OldUrl, 5030);
-            _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(6, OldUrl, 5030), current));
+            _handler.Reply(HttpStatusCode.OK, current);
             _handler.Reply(HttpStatusCode.Accepted, "");
 
             await _client.UpdateIndexerAsync(Connection(), Action(7), JackettKey);
 
+            Assert.AreEqual("GET http://sonarr:8989/api/v3/indexer/7", _handler.Requests[0].Line);
             Assert.AreEqual("PUT http://sonarr:8989/api/v3/indexer/7?forceSave=true", _handler.Requests[1].Line);
             StringAssert.Contains("\"added\":\"2026-01-02T03:04:05Z\"", _handler.Requests[1].Body);
 
@@ -157,7 +159,7 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public async Task UpdateRenamesOnlyIfRequestedAsync()
         {
-            _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(7, OldUrl, 5030)));
+            _handler.Reply(HttpStatusCode.OK, Indexer(7, OldUrl, 5030));
             _handler.Reply(HttpStatusCode.Accepted, "");
             var action = Action(7);
             action.NewName = "Foo [J]";
@@ -170,7 +172,7 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public async Task DeletesIndexerAsync()
         {
-            _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(7, OldUrl, 5000)));
+            _handler.Reply(HttpStatusCode.OK, Indexer(7, OldUrl, 5000));
             _handler.Reply(HttpStatusCode.OK, "{}");
 
             await _client.DeleteIndexerAsync(Connection(), Action(7));
@@ -182,7 +184,7 @@ namespace Jackett.Test.Common.Services.AppSync
         public void DoesNotTouchIndexerModifiedAfterThePlan()
         {
             const string message = "The indexer was modified in Sonarr during the sync, so it was not changed";
-            var modified = new JArray(Indexer(7, "http://other/", 5000));
+            var modified = Indexer(7, "http://other/", 5000);
             _handler.Reply(HttpStatusCode.OK, modified);
             _handler.Reply(HttpStatusCode.OK, modified);
 
@@ -194,13 +196,22 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public async Task HandlesIndexerDeletedAfterThePlanAsync()
         {
-            _handler.Reply(HttpStatusCode.OK, "[]");
-            _handler.Reply(HttpStatusCode.OK, "[]");
+            _handler.Reply(HttpStatusCode.NotFound, "{\"message\":\"NotFound\"}");
+            _handler.Reply(HttpStatusCode.NotFound, "{\"message\":\"NotFound\"}");
 
             await _client.DeleteIndexerAsync(Connection(), Action(7));
             AssertError("The indexer no longer exists in Sonarr",
                         () => _client.UpdateIndexerAsync(Connection(), Action(7), JackettKey));
             Assert.IsTrue(_handler.Requests.All(r => r.Line.StartsWith("GET ")));
+        }
+
+        [Test]
+        public void NotFoundFromAProxyDoesNotMeanDeleted()
+        {
+            _handler.Reply(HttpStatusCode.NotFound, "<html></html>");
+
+            AssertError("The Sonarr API was not found (HTTP 404). Check the URL and the app type",
+                        () => _client.DeleteIndexerAsync(Connection(), Action(7)));
         }
 
         [TestCase(400, "[{\"errorMessage\":\"First\"},{\"errorMessage\":\"Second\"},{}]", "First; Second")]
@@ -361,7 +372,8 @@ namespace Jackett.Test.Common.Services.AppSync
                     return null;
                 });
 
-            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            protected override async Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 Requests.Add(new FakeRequest
                 {

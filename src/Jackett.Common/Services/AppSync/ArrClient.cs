@@ -59,9 +59,10 @@ namespace Jackett.Common.Services.AppSync
         public async Task<List<AppSyncRemoteIndexer>> GetIndexersAsync(ArrConnection connection,
                                                                        CancellationToken cancellationToken = default)
         {
-            var indexers = await GetRawIndexersAsync(connection, cancellationToken).ConfigureAwait(false);
+            var indexers = await SendAsync<JArray>(connection, HttpMethod.Get, "indexer", null, cancellationToken)
+                .ConfigureAwait(false);
 
-            return indexers.Select(indexer => new AppSyncRemoteIndexer
+            return indexers.OfType<JObject>().Select(indexer => new AppSyncRemoteIndexer
             {
                 Id = GetId(connection, indexer),
                 Name = GetString(indexer["name"]),
@@ -125,20 +126,21 @@ namespace Jackett.Common.Services.AppSync
         private async Task<JObject> FindUnchangedIndexerAsync(ArrConnection connection, AppSyncAction action,
                                                               CancellationToken cancellationToken)
         {
-            var indexers = await GetRawIndexersAsync(connection, cancellationToken).ConfigureAwait(false);
-            var indexer = indexers.FirstOrDefault(i => GetId(connection, i) == action.RemoteId);
+            JObject indexer;
+            try
+            {
+                indexer = await SendAsync<JObject>(
+                    connection, HttpMethod.Get, $"indexer/{action.RemoteId}", null, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ArrException e) when (e.IsNotFound)
+            {
+                return null;
+            }
 
-            if (indexer != null && GetBaseUrl(indexer) != action.RemoteBaseUrl)
+            if (GetBaseUrl(indexer) != action.RemoteBaseUrl)
                 throw new ArrException($"The indexer was modified in {connection.Type} during the sync, so it was not changed");
 
             return indexer;
-        }
-
-        private async Task<List<JObject>> GetRawIndexersAsync(ArrConnection connection, CancellationToken cancellationToken)
-        {
-            var indexers = await SendAsync<JArray>(connection, HttpMethod.Get, "indexer", null, cancellationToken)
-                .ConfigureAwait(false);
-            return indexers.OfType<JObject>().ToList();
         }
 
         private async Task<T> SendAsync<T>(ArrConnection connection, HttpMethod method, string path, JObject body,
@@ -169,7 +171,13 @@ namespace Jackett.Common.Services.AppSync
                 using var response = await _httpClient.SendAsync(request, cancellation.Token).ConfigureAwait(false);
                 var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
-                    throw new ArrException(GetErrorMessage(connection, response.StatusCode, content));
+                {
+                    throw new ArrException(GetErrorMessage(connection, response.StatusCode, content))
+                    {
+                        IsNotFound = response.StatusCode == HttpStatusCode.NotFound && ParseJson(content) is JObject
+                    };
+                }
+
                 return content;
             }
             catch (OperationCanceledException e) when (!cancellationToken.IsCancellationRequested)
@@ -257,7 +265,8 @@ namespace Jackett.Common.Services.AppSync
             void SetField(string name, JToken value)
             {
                 var field = FindField(indexer, name) ??
-                            throw new ArrException($"This version of {connection.Type} is not supported: field {name} is missing");
+                            throw new ArrException(
+                                $"This version of {connection.Type} is not supported: field {name} is missing");
                 field["value"] = value;
             }
         }

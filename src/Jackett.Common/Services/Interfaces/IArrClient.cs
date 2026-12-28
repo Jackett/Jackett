@@ -14,7 +14,8 @@ namespace Jackett.Common.Services.Interfaces
         /// <summary>Checks that the app is reachable, accepts the API key and is of the expected type</summary>
         Task TestConnectionAsync(ArrConnection connection, CancellationToken cancellationToken = default);
 
-        Task<List<AppSyncRemoteIndexer>> GetIndexersAsync(ArrConnection connection, CancellationToken cancellationToken = default);
+        Task<List<AppSyncRemoteIndexer>> GetIndexersAsync(ArrConnection connection,
+                                                          CancellationToken cancellationToken = default);
 
         /// <summary>Returns the template required to create indexers. It can be reused for several of them</summary>
         Task<JObject> GetTemplateAsync(ArrConnection connection, CancellationToken cancellationToken = default);
