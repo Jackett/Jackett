@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jackett.Common.Models.Config;
+using Jackett.Common.Models.DTO;
 
 namespace Jackett.Common.Services.AppSync
 {
@@ -22,16 +23,6 @@ namespace Jackett.Common.Services.AppSync
         public string BaseUrl { get; set; }
         public IReadOnlyCollection<int> Categories { get; set; } = Array.Empty<int>();
         public IReadOnlyCollection<int> AnimeCategories { get; set; } = Array.Empty<int>();
-    }
-
-    public enum AppSyncActionType
-    {
-        Create,
-        Update,
-        Delete,
-
-        // Created by the user. Only reported, never changed
-        AlreadyExists
     }
 
     public class AppSyncAction

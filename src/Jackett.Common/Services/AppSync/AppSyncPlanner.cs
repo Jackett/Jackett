@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Jackett.Common.Models;
 using Jackett.Common.Models.Config;
+using Jackett.Common.Models.DTO;
 
 namespace Jackett.Common.Services.AppSync
 {
@@ -166,7 +167,8 @@ namespace Jackett.Common.Services.AppSync
             {
                 // The user may have edited the remote indexer, or the app may have reused its ID
                 if (matches.TryGetValue(record.RemoteId, out var match) &&
-                    string.Equals(match.IndexerId, ResolveId(record.IndexerId, currentIds), StringComparison.OrdinalIgnoreCase))
+                    string.Equals(match.IndexerId, ResolveId(record.IndexerId, currentIds), StringComparison.OrdinalIgnoreCase) &&
+                    (!record.NeedsConfirmation || HasNameSuffix(match.Remote)))
                 {
                     match.Record = record;
                     match.IsOwned = true;
@@ -183,11 +185,13 @@ namespace Jackett.Common.Services.AppSync
         // Indexers created by the external sync script are recognized by their name and by pointing to this Jackett.
         // The "all" indexer and the filters (type:public, tag:foo...) are never synchronized, so the user created them
         private static bool CanBeAdopted(AppSyncApp app, AppSyncRemoteIndexer remote, string urlId) =>
-            remote.Name != null &&
-            remote.Name.EndsWith(NameSuffix, StringComparison.Ordinal) &&
+            HasNameSuffix(remote) &&
             remote.BaseUrl.StartsWith(GetIndexersUrl(app), StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(urlId, "all", StringComparison.OrdinalIgnoreCase) &&
             !urlId.Contains(":");
+
+        private static bool HasNameSuffix(AppSyncRemoteIndexer remote) =>
+            remote.Name != null && remote.Name.EndsWith(NameSuffix, StringComparison.Ordinal);
 
         private static string GetIndexersUrl(AppSyncApp app) => $"{app.JackettUrl.TrimEnd('/')}/api/v2.0/indexers/";
 

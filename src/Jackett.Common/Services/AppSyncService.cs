@@ -1,0 +1,541 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+using Jackett.Common.Exceptions;
+using Jackett.Common.Extensions;
+using Jackett.Common.Models.Config;
+using Jackett.Common.Models.DTO;
+using Jackett.Common.Services.AppSync;
+using Jackett.Common.Services.Interfaces;
+using Jackett.Common.Utils.Logging;
+using Newtonsoft.Json.Linq;
+using NLog;
+using ServerConfig = Jackett.Common.Models.Config.ServerConfig;
+
+namespace Jackett.Common.Services
+{
+    public class AppSyncService : IAppSyncService, IDisposable
+    {
+        private const string MissingJackettUrlMessage =
+            "The Jackett URL is required, unless Base URL Override is set in the Jackett configuration";
+
+        private static readonly TimeSpan _DefaultRequestDelay = TimeSpan.FromSeconds(5);
+
+        // The apps connect to Jackett during the sync, so the web server has to be ready
+        private static readonly TimeSpan _StartDelay = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan _SyncInterval = TimeSpan.FromHours(6);
+
+        private readonly IArrClient _arrClient;
+        private readonly IIndexerManagerService _indexerManagerService;
+        private readonly IConfigurationService _configurationService;
+        private readonly IProtectionService _protectionService;
+        private readonly ServerConfig _serverConfig;
+        private readonly Logger _logger;
+
+        private readonly TimeSpan _requestDelay;
+        private readonly Timer _requestTimer;
+        private readonly Timer _periodicTimer;
+        private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
+        private readonly SemaphoreSlim _syncLock = new SemaphoreSlim(1, 1);
+
+        // Protects the fields below. Never held while waiting for an app
+        private readonly object _stateLock = new object();
+        private readonly AppSyncConfig _config;
+        private HashSet<string> _nextSyncIds = new HashSet<string>();
+        private Task _nextSync;
+
+        public AppSyncService(IArrClient arrClient, IIndexerManagerService indexerManagerService,
+                              IConfigurationService configurationService, IProtectionService protectionService,
+                              ServerConfig serverConfig, Logger logger)
+            : this(arrClient, indexerManagerService, configurationService, protectionService, serverConfig, logger,
+                   _DefaultRequestDelay)
+        {
+        }
+
+        public AppSyncService(IArrClient arrClient, IIndexerManagerService indexerManagerService,
+                              IConfigurationService configurationService, IProtectionService protectionService,
+                              ServerConfig serverConfig, Logger logger, TimeSpan requestDelay)
+        {
+            _arrClient = arrClient;
+            _indexerManagerService = indexerManagerService;
+            _configurationService = configurationService;
+            _protectionService = protectionService;
+            _serverConfig = serverConfig;
+            _logger = logger;
+            _requestDelay = requestDelay;
+            _config = configurationService.GetConfig<AppSyncConfig>() ?? new AppSyncConfig();
+            _requestTimer = new Timer(_ => SyncInBackgroundAsync());
+            _periodicTimer = new Timer(_ => SyncInBackgroundAsync());
+        }
+
+        public List<AppSyncAppResponse> GetApps()
+        {
+            lock (_stateLock)
+                return _config.Apps.Select(ToResponse).ToList();
+        }
+
+        public async Task<AppSyncAppResponse> AddAppAsync(AppSyncAppRequest request)
+        {
+            Validate(request);
+            await TestConnectionAsync(request).ConfigureAwait(false);
+
+            var app = new AppSyncApp { Id = Guid.NewGuid().ToString() };
+            lock (_stateLock)
+            {
+                ApplyRequest(app, request);
+                app.Enabled = false;
+                _config.Apps.Add(app);
+                Save();
+                return ToResponse(app);
+            }
+        }
+
+        public AppSyncAppResponse UpdateApp(string id, AppSyncAppRequest request)
+        {
+            Validate(request);
+
+            AppSyncAppResponse response;
+            lock (_stateLock)
+            {
+                var app = GetApp(id);
+                if (app.Type != request.Type)
+                    app.OwnedIndexers.Clear();
+                else if (app.Url != NormalizeUrl(request.Url))
+                    app.OwnedIndexers.ForEach(record => record.NeedsConfirmation = true);
+
+                ApplyRequest(app, request);
+                Save();
+                response = ToResponse(app);
+            }
+
+            RequestSync();
+            return response;
+        }
+
+        public void DeleteApp(string id)
+        {
+            lock (_stateLock)
+            {
+                _config.Apps.Remove(GetApp(id));
+                Save();
+            }
+        }
+
+        public async Task TestConnectionAsync(AppSyncAppRequest request, string id = null)
+        {
+            ValidateUrl(request.Url, "app");
+
+            var apiKey = request.ApiKey?.Trim();
+            if (string.IsNullOrEmpty(apiKey) && id != null)
+                apiKey = GetApiKey(GetSnapshot(id));
+            if (string.IsNullOrEmpty(apiKey))
+                throw new ArgumentException("The API key is required");
+
+            var connection = new ArrConnection
+            {
+                Type = request.Type,
+                Url = NormalizeUrl(request.Url),
+                ApiKey = apiKey
+            };
+            try
+            {
+                await _arrClient.TestConnectionAsync(connection, _shutdown.Token).ConfigureAwait(false);
+            }
+            catch (ArrException e)
+            {
+                throw new ArrException(Cleanse(e.Message, apiKey));
+            }
+        }
+
+        public async Task<AppSyncRunResult> PreviewAsync(string id)
+        {
+            var app = GetSnapshot(id);
+            var connection = GetConnection(app);
+            try
+            {
+                var plan = await BuildPlanAsync(app, connection, HashApiKey(_serverConfig.APIKey)).ConfigureAwait(false);
+                return new AppSyncRunResult
+                {
+                    Date = DateTime.UtcNow,
+                    Indexers = plan.Actions.Select(action => ToResult(action)).ToList()
+                };
+            }
+            catch (ArrException e)
+            {
+                throw new ArrException(Cleanse(e.Message, connection.ApiKey));
+            }
+        }
+
+        public Task SyncAsync(string id)
+        {
+            if (!GetSnapshot(id).Enabled)
+                throw new ArgumentException("The app is disabled");
+
+            return QueueSync(new[] { id });
+        }
+
+        public Task SyncAllAsync()
+        {
+            string[] ids;
+            lock (_stateLock)
+                ids = _config.Apps.Where(a => a.Enabled).Select(a => a.Id).ToArray();
+
+            return QueueSync(ids);
+        }
+
+        public void RequestSync() => Schedule(_requestTimer, _requestDelay, Timeout.InfiniteTimeSpan);
+
+        public void Start() => Schedule(_periodicTimer, _StartDelay, _SyncInterval);
+
+        public void Dispose()
+        {
+            _shutdown.Cancel();
+            _requestTimer.Dispose();
+            _periodicTimer.Dispose();
+        }
+
+        private static void Schedule(Timer timer, TimeSpan delay, TimeSpan interval)
+        {
+            try
+            {
+                timer.Change(delay, interval);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Jackett is being stopped
+            }
+        }
+
+        private async void SyncInBackgroundAsync()
+        {
+            try
+            {
+                await SyncAllAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Jackett is being stopped
+            }
+            catch (Exception e)
+            {
+                _logger.Error($"App sync: {Cleanse(e.Message, null)}");
+            }
+        }
+
+        /// <summary>
+        /// Only one sync runs at a time. The requests received while another one is running share the next one.
+        /// </summary>
+        private Task QueueSync(IReadOnlyCollection<string> ids)
+        {
+            if (ids.Count == 0)
+                return Task.CompletedTask;
+
+            lock (_stateLock)
+            {
+                _nextSyncIds.UnionWith(ids);
+                return _nextSync ??= Task.Run(RunNextSyncAsync);
+            }
+        }
+
+        private async Task RunNextSyncAsync()
+        {
+            await _syncLock.WaitAsync(_shutdown.Token).ConfigureAwait(false);
+            try
+            {
+                HashSet<string> ids;
+                lock (_stateLock)
+                {
+                    ids = _nextSyncIds;
+                    _nextSyncIds = new HashSet<string>();
+                    _nextSync = null;
+                }
+
+                foreach (var id in ids)
+                    await SyncAppAsync(id).ConfigureAwait(false);
+            }
+            finally
+            {
+                _syncLock.Release();
+            }
+        }
+
+        private async Task SyncAppAsync(string id)
+        {
+            AppSyncApp app;
+            lock (_stateLock)
+            {
+                var current = _config.Apps.FirstOrDefault(a => a.Id == id);
+                if (current?.Enabled != true)
+                    return;
+                app = Copy(current);
+            }
+
+            var result = new AppSyncRunResult();
+            ArrConnection connection = null;
+            try
+            {
+                connection = GetConnection(app);
+                await RunActionsAsync(app, connection, result).ConfigureAwait(false);
+            }
+            catch (Exception e) when (!_shutdown.IsCancellationRequested)
+            {
+                result.Error = Cleanse(e.Message, connection?.ApiKey);
+                _logger.Error($"App sync: {app.Name}: {result.Error}");
+            }
+
+            result.Date = DateTime.UtcNow;
+            TryUpdateApp(app, current => current.LastResult = result);
+        }
+
+        private async Task RunActionsAsync(AppSyncApp app, ArrConnection connection, AppSyncRunResult result)
+        {
+            // the same key must be used for the hash and for the requests
+            var jackettApiKey = _serverConfig.APIKey;
+            var apiKeyHash = HashApiKey(jackettApiKey);
+            var plan = await BuildPlanAsync(app, connection, apiKeyHash).ConfigureAwait(false);
+
+            var staleIds = new HashSet<int>(plan.StaleRecords.Select(r => r.RemoteId));
+            var isCurrent = TryUpdateApp(app, current =>
+            {
+                current.OwnedIndexers.RemoveAll(r => staleIds.Contains(r.RemoteId));
+                current.OwnedIndexers.ForEach(r => r.NeedsConfirmation = false);
+            });
+
+            JObject template = null;
+            foreach (var action in plan.Actions)
+            {
+                // stop if the app was deleted, disabled or pointed to another address. Saving it requested a new sync
+                if (!isCurrent)
+                    return;
+
+                var actionResult = ToResult(action);
+                result.Indexers.Add(actionResult);
+                try
+                {
+                    switch (action.Type)
+                    {
+                        case AppSyncActionType.Create:
+                            template ??= await _arrClient.GetTemplateAsync(connection, _shutdown.Token).ConfigureAwait(false);
+                            var remoteId = await _arrClient
+                                .CreateIndexerAsync(connection, template, action, jackettApiKey, _shutdown.Token)
+                                .ConfigureAwait(false);
+                            isCurrent = SetOwnedIndexer(app, remoteId, action.IndexerId, apiKeyHash);
+                            break;
+                        case AppSyncActionType.Update:
+                            await _arrClient.UpdateIndexerAsync(connection, action, jackettApiKey, _shutdown.Token)
+                                            .ConfigureAwait(false);
+                            isCurrent = SetOwnedIndexer(app, action.RemoteId.Value, action.IndexerId, apiKeyHash);
+                            break;
+                        case AppSyncActionType.Delete:
+                            await _arrClient.DeleteIndexerAsync(connection, action, _shutdown.Token).ConfigureAwait(false);
+                            isCurrent = TryUpdateApp(
+                                app, current => current.OwnedIndexers.RemoveAll(r => r.RemoteId == action.RemoteId));
+                            break;
+                        default:
+                            continue;
+                    }
+
+                    _logger.Info($"App sync: {app.Name}: {action.Type} {action.Name}");
+                }
+                catch (Exception e) when (!_shutdown.IsCancellationRequested)
+                {
+                    actionResult.Error = Cleanse(e.Message, connection.ApiKey);
+                    _logger.Error($"App sync: {app.Name}: {action.Type} {action.Name} failed: {actionResult.Error}");
+                    isCurrent = TryUpdateApp(app, null);
+                }
+            }
+        }
+
+        private async Task<AppSyncPlan> BuildPlanAsync(AppSyncApp app, ArrConnection connection, string apiKeyHash)
+        {
+            if (app.JackettUrl == null)
+                throw new ArrException(MissingJackettUrlMessage);
+
+            var loadedIndexers = _indexerManagerService.GetAllIndexers().Select(indexer => new AppSyncLocalIndexer
+            {
+                Id = indexer.Id,
+                Name = indexer.Name,
+                IsConfigured = indexer.IsConfigured,
+                Replaces = indexer.Replaces,
+                Categories = indexer.IsConfigured
+                    ? indexer.TorznabCaps.Categories.GetTorznabCategoryList().Select(c => c.ID).ToList()
+                    : new List<int>()
+            }).ToList();
+            if (loadedIndexers.Count == 0)
+                throw new ArrException("No indexers are loaded in Jackett");
+
+            var remoteIndexers = await _arrClient.GetIndexersAsync(connection, _shutdown.Token).ConfigureAwait(false);
+            return AppSyncPlanner.BuildPlan(app, loadedIndexers, remoteIndexers, apiKeyHash);
+        }
+
+        // Saved after each change, so nothing is lost if Jackett is stopped in the middle of a sync
+        private bool SetOwnedIndexer(AppSyncApp app, int remoteId, string indexerId, string apiKeyHash) =>
+            TryUpdateApp(app, current =>
+            {
+                current.OwnedIndexers.RemoveAll(r => r.RemoteId == remoteId);
+                current.OwnedIndexers.Add(new AppSyncOwnedIndexer
+                {
+                    IndexerId = indexerId,
+                    RemoteId = remoteId,
+                    ApiKeyHash = apiKeyHash
+                });
+            });
+
+        /// <summary>
+        /// Updates and saves the app, unless the user has changed it in a way that makes the running sync obsolete.
+        /// </summary>
+        /// <param name="snapshot">Copy of the app used by the running sync</param>
+        /// <param name="update">Changes to save, or null to check only if the sync is still valid</param>
+        private bool TryUpdateApp(AppSyncApp snapshot, Action<AppSyncApp> update)
+        {
+            lock (_stateLock)
+            {
+                var current = _config.Apps.FirstOrDefault(a => a.Id == snapshot.Id);
+                if (current == null || !current.Enabled || current.Type != snapshot.Type || current.Url != snapshot.Url)
+                    return false;
+
+                if (update != null)
+                {
+                    update(current);
+                    Save();
+                }
+
+                return true;
+            }
+        }
+
+        private void Save() => _configurationService.SaveConfig(_config);
+
+        private AppSyncApp GetApp(string id) =>
+            _config.Apps.FirstOrDefault(a => a.Id == id) ?? throw new KeyNotFoundException("The app does not exist");
+
+        private AppSyncApp GetSnapshot(string id)
+        {
+            lock (_stateLock)
+                return Copy(GetApp(id));
+        }
+
+        private ArrConnection GetConnection(AppSyncApp app) =>
+            new ArrConnection
+            {
+                Type = app.Type,
+                Url = app.Url,
+                ApiKey = GetApiKey(app)
+            };
+
+        private string GetApiKey(AppSyncApp app)
+        {
+            try
+            {
+                return _protectionService.UnProtect(app.ApiKey);
+            }
+            catch (CryptographicException)
+            {
+                throw new ArrException($"The API key of {app.Name} cannot be decrypted. Enter it again");
+            }
+        }
+
+        private void ApplyRequest(AppSyncApp app, AppSyncAppRequest request)
+        {
+            app.Name = request.Name.Trim();
+            app.Type = request.Type;
+            app.Url = NormalizeUrl(request.Url);
+            app.JackettUrl = string.IsNullOrWhiteSpace(request.JackettUrl) ? null : NormalizeUrl(request.JackettUrl);
+            app.Enabled = request.Enabled;
+            app.ExcludedIndexers = (request.ExcludedIndexers ?? new List<string>())
+                                   .Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim())
+                                   .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (!string.IsNullOrWhiteSpace(request.ApiKey))
+                app.ApiKey = _protectionService.Protect(request.ApiKey.Trim());
+        }
+
+        private void Validate(AppSyncAppRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Name))
+                throw new ArgumentException("The name is required");
+            if (!Enum.IsDefined(typeof(AppSyncAppType), request.Type))
+                throw new ArgumentException("The app type is not valid");
+            ValidateUrl(request.Url, "app");
+            if (!string.IsNullOrWhiteSpace(request.JackettUrl))
+                ValidateUrl(request.JackettUrl, "Jackett");
+            else if (GetDefaultJackettUrl() == null)
+                throw new ArgumentException(MissingJackettUrlMessage);
+        }
+
+        // Read each time, so the apps that use it follow the changes in the server configuration
+        private string GetDefaultJackettUrl() =>
+            string.IsNullOrWhiteSpace(_serverConfig.BaseUrlOverride)
+                ? null
+                : $"{NormalizeUrl(_serverConfig.BaseUrlOverride)}/{_serverConfig.BasePathOverride?.Trim('/')}".TrimEnd('/');
+
+        private static void ValidateUrl(string url, string name)
+        {
+            if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+                uri.Query.Length > 0 || uri.Fragment.Length > 0)
+                throw new ArgumentException($"The {name} URL is not valid. It must be like http://host:port");
+        }
+
+        private static string NormalizeUrl(string url) => url.Trim().TrimEnd('/');
+
+        // The apps may include in their errors the URL they requested, which contains the Jackett API key
+        private string Cleanse(string message, string appApiKey)
+        {
+            foreach (var secret in new[] { _serverConfig.APIKey, appApiKey })
+            {
+                if (!string.IsNullOrEmpty(secret))
+                    message = message.Replace(secret, "(removed)");
+            }
+
+            return CleanseLogMessage.Cleanse(message);
+        }
+
+        private static string HashApiKey(string apiKey) => (apiKey ?? "").SHA256Hash();
+
+        private static AppSyncIndexerResult ToResult(AppSyncAction action) =>
+            new AppSyncIndexerResult
+            {
+                IndexerId = action.IndexerId,
+                Name = action.Name,
+                Action = action.Type
+            };
+
+        // The Jackett URL of the copy is the one that has to be used, not the one that is saved
+        private AppSyncApp Copy(AppSyncApp app) =>
+            new AppSyncApp
+            {
+                Id = app.Id,
+                Name = app.Name,
+                Type = app.Type,
+                Url = app.Url,
+                ApiKey = app.ApiKey,
+                JackettUrl = app.JackettUrl ?? GetDefaultJackettUrl(),
+                Enabled = app.Enabled,
+                ExcludedIndexers = app.ExcludedIndexers.ToList(),
+                OwnedIndexers = app.OwnedIndexers.Select(r => new AppSyncOwnedIndexer
+                {
+                    IndexerId = r.IndexerId,
+                    RemoteId = r.RemoteId,
+                    ApiKeyHash = r.ApiKeyHash,
+                    NeedsConfirmation = r.NeedsConfirmation
+                }).ToList()
+            };
+
+        private static AppSyncAppResponse ToResponse(AppSyncApp app) =>
+            new AppSyncAppResponse
+            {
+                Id = app.Id,
+                Name = app.Name,
+                Type = app.Type,
+                Url = app.Url,
+                HasApiKey = !string.IsNullOrEmpty(app.ApiKey),
+                JackettUrl = app.JackettUrl,
+                Enabled = app.Enabled,
+                ExcludedIndexers = app.ExcludedIndexers.ToList(),
+                LastResult = app.LastResult
+            };
+    }
+}

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Jackett.Common.Models.DTO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 
@@ -30,7 +31,7 @@ namespace Jackett.Common.Models.Config
         // Encrypted, never store or return it in clear text
         public string ApiKey { get; set; }
 
-        // Jackett address as seen from the app
+        // Jackett address as seen from the app. Null to use the Base URL Override of the server configuration
         public string JackettUrl { get; set; }
 
         public bool Enabled { get; set; } = true;
@@ -38,6 +39,9 @@ namespace Jackett.Common.Models.Config
 
         // Indexers created or adopted by Jackett in this app. Anything else belongs to the user
         public List<AppSyncOwnedIndexer> OwnedIndexers { get; set; } = new List<AppSyncOwnedIndexer>();
+
+        // Null until the first sync
+        public AppSyncRunResult LastResult { get; set; }
     }
 
     public class AppSyncOwnedIndexer
@@ -47,5 +51,9 @@ namespace Jackett.Common.Models.Config
 
         // Hash of the last Jackett API key sent. Stored per indexer so a failed update is retried in the next sync
         public string ApiKeyHash { get; set; }
+
+        // Set when the URL of the app changes. It could be a different instance, where the same remote ID may belong
+        // to an indexer of the user, so the name has to be checked too
+        public bool NeedsConfirmation { get; set; }
     }
 }

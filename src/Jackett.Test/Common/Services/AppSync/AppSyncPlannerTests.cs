@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jackett.Common.Models.Config;
+using Jackett.Common.Models.DTO;
 using Jackett.Common.Services.AppSync;
 using Newtonsoft.Json;
 using NUnit.Framework;
@@ -287,6 +288,22 @@ namespace Jackett.Test.Common.Services.AppSync
             var plan = Build(App(record), new[] { Local("other", 2000) }, remote);
 
             Assert.IsEmpty(plan.Actions);
+            Assert.AreSame(record, plan.StaleRecords.Single());
+        }
+
+        [Test]
+        public void ChecksTheNameWhenOwnershipNeedsConfirmation()
+        {
+            var record = Owned("foo", 7);
+            record.NeedsConfirmation = true;
+            var locals = new[] { Local("foo", 5000) };
+            var remote = Remote(7, "foo", 5000);
+
+            Assert.IsEmpty(Build(App(record), locals, remote).StaleRecords);
+
+            remote.Name = "Mine";
+            var plan = Build(App(record), locals, remote);
+            AssertAction(plan.Actions.Single(), AppSyncActionType.AlreadyExists, "foo", 7);
             Assert.AreSame(record, plan.StaleRecords.Single());
         }
 
