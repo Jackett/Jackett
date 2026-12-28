@@ -252,6 +252,17 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public void KeepsOwnedIndexerThatCouldNotBeLoaded()
+        {
+            var local = Local("foo", 5000);
+            local.IsConfigured = false;
+            local.HasSavedConfig = true;
+
+            Assert.IsEmpty(Build(App(Owned("foo", 7)), new[] { local }, Remote(7, "foo", 5000)).Actions);
+            Assert.IsEmpty(Build(App(), new[] { local }).Actions);
+        }
+
+        [Test]
         public void DeletesOwnedIndexerWhenExcluded()
         {
             var app = App(Owned("foo", 7));

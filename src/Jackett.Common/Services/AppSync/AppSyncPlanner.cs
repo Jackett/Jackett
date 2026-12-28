@@ -49,9 +49,11 @@ namespace Jackett.Common.Services.AppSync
                     plan.Actions.Add(action);
             }
 
-            var wantedIds = new HashSet<string>(wantedIndexers.Select(i => i.Id), StringComparer.OrdinalIgnoreCase);
+            var keptIds = new HashSet<string>(
+                loadedIndexers.Where(i => (i.IsConfigured || i.HasSavedConfig) && !excludedIds.Contains(i.Id)).Select(i => i.Id),
+                StringComparer.OrdinalIgnoreCase);
             plan.Actions.AddRange(
-                remotes.Where(group => !wantedIds.Contains(group.Key))
+                remotes.Where(group => !keptIds.Contains(group.Key))
                        .SelectMany(group => group)
                        .Where(match => match.IsOwned)
                        .Select(match => new AppSyncAction

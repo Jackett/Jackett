@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
@@ -30,6 +31,7 @@ namespace Jackett.Common.Services
 
         private readonly IArrClient _arrClient;
         private readonly IIndexerManagerService _indexerManagerService;
+        private readonly IIndexerConfigurationService _indexerConfigurationService;
         private readonly IConfigurationService _configurationService;
         private readonly IProtectionService _protectionService;
         private readonly ServerConfig _serverConfig;
@@ -45,22 +47,26 @@ namespace Jackett.Common.Services
         private readonly object _stateLock = new object();
         private readonly AppSyncConfig _config;
         private HashSet<string> _nextSyncIds = new HashSet<string>();
+        private HashSet<string> _runningSyncIds = new HashSet<string>();
         private Task _nextSync;
 
         public AppSyncService(IArrClient arrClient, IIndexerManagerService indexerManagerService,
+                              IIndexerConfigurationService indexerConfigurationService,
                               IConfigurationService configurationService, IProtectionService protectionService,
                               ServerConfig serverConfig, Logger logger)
-            : this(arrClient, indexerManagerService, configurationService, protectionService, serverConfig, logger,
-                   _DefaultRequestDelay)
+            : this(arrClient, indexerManagerService, indexerConfigurationService, configurationService, protectionService,
+                   serverConfig, logger, _DefaultRequestDelay)
         {
         }
 
         public AppSyncService(IArrClient arrClient, IIndexerManagerService indexerManagerService,
+                              IIndexerConfigurationService indexerConfigurationService,
                               IConfigurationService configurationService, IProtectionService protectionService,
                               ServerConfig serverConfig, Logger logger, TimeSpan requestDelay)
         {
             _arrClient = arrClient;
             _indexerManagerService = indexerManagerService;
+            _indexerConfigurationService = indexerConfigurationService;
             _configurationService = configurationService;
             _protectionService = protectionService;
             _serverConfig = serverConfig;
@@ -249,12 +255,17 @@ namespace Jackett.Common.Services
                 lock (_stateLock)
                 {
                     ids = _nextSyncIds;
+                    _runningSyncIds = new HashSet<string>(ids);
                     _nextSyncIds = new HashSet<string>();
                     _nextSync = null;
                 }
 
                 foreach (var id in ids)
+                {
                     await SyncAppAsync(id).ConfigureAwait(false);
+                    lock (_stateLock)
+                        _runningSyncIds.Remove(id);
+                }
             }
             finally
             {
@@ -359,6 +370,7 @@ namespace Jackett.Common.Services
                 Id = indexer.Id,
                 Name = indexer.Name,
                 IsConfigured = indexer.IsConfigured,
+                HasSavedConfig = File.Exists(_indexerConfigurationService.GetIndexerConfigFilePath(indexer.Id)),
                 Replaces = indexer.Replaces,
                 Categories = indexer.IsConfigured
                     ? indexer.TorznabCaps.Categories.GetTorznabCategoryList().Select(c => c.ID).ToList()
@@ -524,7 +536,7 @@ namespace Jackett.Common.Services
                 }).ToList()
             };
 
-        private static AppSyncAppResponse ToResponse(AppSyncApp app) =>
+        private AppSyncAppResponse ToResponse(AppSyncApp app) =>
             new AppSyncAppResponse
             {
                 Id = app.Id,
@@ -535,6 +547,7 @@ namespace Jackett.Common.Services
                 JackettUrl = app.JackettUrl,
                 Enabled = app.Enabled,
                 ExcludedIndexers = app.ExcludedIndexers.ToList(),
+                IsSyncing = _nextSyncIds.Contains(app.Id) || _runningSyncIds.Contains(app.Id),
                 LastResult = app.LastResult
             };
     }

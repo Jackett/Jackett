@@ -35,6 +35,10 @@ namespace Jackett.Common.Models.DTO
 
         public bool Enabled { get; set; }
         public List<string> ExcludedIndexers { get; set; }
+
+        // True while a sync is running or waiting for its turn
+        public bool IsSyncing { get; set; }
+
         public AppSyncRunResult LastResult { get; set; }
     }
 }

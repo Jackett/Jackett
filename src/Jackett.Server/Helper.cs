@@ -47,6 +47,8 @@ namespace Jackett.Server
 
         public static IServerService ServerService => ApplicationContainer.Resolve<IServerService>();
 
+        public static IAppSyncService AppSyncService => ApplicationContainer.Resolve<IAppSyncService>();
+
         public static IServiceConfigService ServiceConfigService => ApplicationContainer.Resolve<IServiceConfigService>();
 
         public static ServerConfig ServerConfiguration => ApplicationContainer.Resolve<ServerConfig>();

@@ -202,6 +202,23 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task FailedEditDoesNotDeleteTheIndexerAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var id = await AddEnabledAppAsync(Request());
+            await _service.SyncAsync(id);
+
+            _indexers.Unconfigure("foo");
+            _indexers.BrokenId = "foo";
+            await _service.SyncAsync(id);
+            Assert.AreEqual(1, _arr.Remotes.Count);
+
+            _indexers.BrokenId = null;
+            await _service.SyncAsync(id);
+            Assert.IsEmpty(_arr.Remotes);
+        }
+
+        [Test]
         public async Task NewJackettKeyIsSentAsync()
         {
             _indexers.Add("foo", 5000);
@@ -403,6 +420,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var others = Enumerable.Range(0, 5).Select(_ => _service.SyncAsync(id)).ToArray();
             Assert.AreEqual(1, others.Distinct().Count());
             Assert.AreNotSame(first, others[0]);
+            Assert.IsTrue(_service.GetApps().Single().IsSyncing);
             Assert.AreEqual(1, _arr.Reads);
 
             release.SetResult(true);
@@ -411,6 +429,7 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.IsTrue(first.IsCompleted);
             Assert.AreEqual(2, _arr.Reads);
             Assert.IsFalse(overlapped);
+            Assert.IsFalse(_service.GetApps().Single().IsSyncing);
         }
 
         [Test]
@@ -460,7 +479,7 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         private AppSyncService CreateService(TimeSpan delay) =>
-            new AppSyncService(_arr, _indexers, _configuration, new FakeProtectionService(), _serverConfig,
+            new AppSyncService(_arr, _indexers, _indexers, _configuration, new FakeProtectionService(), _serverConfig,
                                _logFactory.GetLogger("test"), delay);
 
         private void AssertInvalid(Action<AppSyncAppRequest> change)
@@ -585,7 +604,7 @@ namespace Jackett.Test.Common.Services.AppSync
             public void SetUnconfigured() => IsConfigured = false;
         }
 
-        private class FakeIndexerManager : IIndexerManagerService
+        private class FakeIndexerManager : IIndexerManagerService, IIndexerConfigurationService
         {
             private readonly List<FakeIndexer> _indexers = new List<FakeIndexer>();
 
@@ -594,6 +613,14 @@ namespace Jackett.Test.Common.Services.AppSync
             public void Clear() => _indexers.Clear();
             public List<IIndexer> GetAllIndexers() => _indexers.ToList<IIndexer>();
 
+            // a file that always exists stands for the saved configuration
+            public string BrokenId { get; set; }
+            public string GetIndexerConfigFilePath(string indexerId) =>
+                indexerId == BrokenId ? typeof(AppSyncServiceTests).Assembly.Location : "missing.json";
+
+            public void Load(IIndexer indexer) => throw new NotImplementedException();
+            public void Save(IIndexer indexer, JToken config) => throw new NotImplementedException();
+            public void Delete(IIndexer indexer) => throw new NotImplementedException();
             public Task TestIndexer(string name) => throw new NotImplementedException();
             public void DeleteIndexer(string name) => throw new NotImplementedException();
             public IIndexer GetIndexer(string name) => throw new NotImplementedException();

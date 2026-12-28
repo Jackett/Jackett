@@ -62,12 +62,14 @@ namespace Jackett.Server.Controllers
         private readonly Logger logger;
         private readonly IServerService serverService;
         private readonly ICacheService cacheService;
+        private readonly IAppSyncService appSyncService;
 
-        public IndexerApiController(IIndexerManagerService indexerManagerService, IServerService ss, ICacheService c, Logger logger)
+        public IndexerApiController(IIndexerManagerService indexerManagerService, IServerService ss, ICacheService c, IAppSyncService a, Logger logger)
         {
             IndexerService = indexerManagerService;
             serverService = ss;
             cacheService = c;
+            appSyncService = a;
             this.logger = logger;
         }
 
@@ -100,6 +102,8 @@ namespace Jackett.Server.Controllers
                 {
                     await IndexerService.TestIndexer(CurrentIndexer.Id);
                 }
+
+                appSyncService.RequestSync();
 
                 return new NoContentResult();
             }
@@ -149,7 +153,11 @@ namespace Jackett.Server.Controllers
         [HttpDelete]
         [TypeFilter(typeof(RequiresIndexer))]
         [Route("{indexerid}")]
-        public void Delete() => IndexerService.DeleteIndexer(CurrentIndexer.Id);
+        public void Delete()
+        {
+            IndexerService.DeleteIndexer(CurrentIndexer.Id);
+            appSyncService.RequestSync();
+        }
 
         // TODO
         // This should go to ServerConfigurationController

@@ -11,6 +11,11 @@ namespace Jackett.Common.Services.AppSync
         public string Id { get; set; }
         public string Name { get; set; }
         public bool IsConfigured { get; set; }
+
+        // True with IsConfigured false when a configured indexer could not be loaded or its last edit failed.
+        // The user has not deleted it, so it must not be deleted from the apps
+        public bool HasSavedConfig { get; set; }
+
         public IReadOnlyCollection<string> Replaces { get; set; } = Array.Empty<string>();
         public IReadOnlyCollection<int> Categories { get; set; } = Array.Empty<int>();
     }
