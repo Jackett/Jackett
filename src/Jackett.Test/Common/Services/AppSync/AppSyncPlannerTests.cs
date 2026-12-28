@@ -161,6 +161,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             AssertAction(action, AppSyncActionType.Update, "foo", 7);
             Assert.AreEqual("http://new:9117/api/v2.0/indexers/foo/results/torznab/", action.BaseUrl);
+            Assert.AreEqual("http://jackett:9117/api/v2.0/indexers/foo/results/torznab/", action.RemoteBaseUrl);
         }
 
         [Test]
@@ -258,6 +259,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var action = Build(app, new[] { Local("foo", 5000) }, Remote(7, "foo", 5000)).Actions.Single();
 
             AssertAction(action, AppSyncActionType.Delete, "foo", 7);
+            Assert.AreEqual("http://jackett:9117/api/v2.0/indexers/foo/results/torznab/", action.RemoteBaseUrl);
         }
 
         [Test]

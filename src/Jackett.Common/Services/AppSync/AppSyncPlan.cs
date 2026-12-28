@@ -43,6 +43,9 @@ namespace Jackett.Common.Services.AppSync
         // Null when the indexer has to be created
         public int? RemoteId { get; set; }
 
+        // URL the remote indexer had when the plan was made, used to detect later changes before touching it
+        public string RemoteBaseUrl { get; set; }
+
         // The properties below are only set for Create and Update
         public string BaseUrl { get; set; }
         public IReadOnlyCollection<int> Categories { get; set; }

@@ -58,7 +58,8 @@ namespace Jackett.Common.Services.AppSync
                            Type = AppSyncActionType.Delete,
                            IndexerId = match.IndexerId,
                            Name = match.Remote.Name,
-                           RemoteId = match.Remote.Id
+                           RemoteId = match.Remote.Id,
+                           RemoteBaseUrl = match.Remote.BaseUrl
                        }));
 
             return plan;
@@ -126,6 +127,7 @@ namespace Jackett.Common.Services.AppSync
             action.Type = AppSyncActionType.Update;
             action.Name = owned.Remote.Name;
             action.RemoteId = owned.Remote.Id;
+            action.RemoteBaseUrl = owned.Remote.BaseUrl;
             return action;
         }
 
