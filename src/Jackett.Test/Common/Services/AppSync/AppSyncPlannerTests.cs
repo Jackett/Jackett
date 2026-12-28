@@ -210,6 +210,46 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public void ChangingTheSuffixRenamesOnlyTheNamesSetByJackett()
+        {
+            var record = Owned("foo", 7);
+            record.Name = "foo name (Jackett)";
+            var app = App(record);
+            app.NameSuffix = "[J]";
+            var locals = new[] { Local("foo", 5000) };
+            var remote = Remote(7, "foo", 5000);
+
+            var action = Build(app, locals, remote).Actions.Single();
+            AssertAction(action, AppSyncActionType.Update, "foo", 7);
+            Assert.AreEqual("foo name [J]", action.NewName);
+            Assert.AreEqual("foo name [J]", action.OwnedName);
+
+            // chosen by the user
+            remote.Name = "Mine";
+            Assert.IsEmpty(Build(app, locals, remote).Actions);
+
+            // already done
+            remote.Name = record.Name = "foo name [J]";
+            Assert.IsEmpty(Build(app, locals, remote).Actions);
+            Assert.AreEqual("foo name [J]", Build(app, locals).Actions.Single().Name);
+        }
+
+        [Test]
+        public void CustomSuffixAdoptsOnlyExactNames()
+        {
+            var app = App();
+            app.NameSuffix = "TV";
+            var locals = new[] { Local("foo", 5000) };
+            var remote = Remote(7, "foo", 5000);
+
+            remote.Name = "My favourite TV";
+            AssertAction(Build(app, locals, remote).Actions.Single(), AppSyncActionType.AlreadyExists, "foo", 7);
+
+            remote.Name = "foo name TV";
+            AssertAction(Build(app, locals, remote).Actions.Single(), AppSyncActionType.Update, "foo", 7);
+        }
+
+        [Test]
         public void RecognizesRenamedIndexer()
         {
             var local = Local("new", 5000);

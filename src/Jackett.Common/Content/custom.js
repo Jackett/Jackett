@@ -1,5 +1,6 @@
 var basePath = '';
 var baseUrl = '';
+var externalAccess = false;
 
 var indexers = [];
 var configuredIndexers = [];
@@ -116,6 +117,7 @@ function loadJackettSettings() {
             baseUrl = '';
         }
 
+        externalAccess = data.external;
         api.key = data.api_key;
 
         $("#jackett-savedir").val(data.blackholedir);
@@ -161,6 +163,7 @@ function loadJackettSettings() {
 }
 
 function reloadIndexers() {
+    watchApps();
     $('#filters').hide();
     $('#indexers').hide();
     api.getAllIndexers(function (data) {
@@ -1456,7 +1459,292 @@ function updateSearchResultTable(element, results) {
     return datatable;
 }
 
+var apps = [];
+var appsPollTimer = null;
+var appTypes = [
+    { name: "Sonarr", url: "http://sonarr:8989" },
+    { name: "Radarr", url: "http://radarr:7878" },
+    { name: "Lidarr", url: "http://lidarr:8686" }
+];
+var appResultTexts = {
+    Create: { label: "success", done: "Added", preview: "Will be added" },
+    Update: { label: "info", done: "Updated", preview: "Will be updated" },
+    Delete: { label: "warning", done: "Deleted", preview: "Will be deleted" },
+    AlreadyExists: { label: "default", done: "Already existed, not changed", preview: "Already exists, will not be changed" }
+};
+
+// Changes in the indexers or in the apps start a sync a few seconds later, so keep looking until it is over
+function watchApps() {
+    var minimumEnd = Date.now() + 8000;
+
+    function poll() {
+        clearTimeout(appsPollTimer);
+        api.getApps(function (data) {
+            if (!Array.isArray(data))
+                return; // the session has expired
+
+            if (JSON.stringify(data) !== JSON.stringify(apps) || $("#apps").is(":empty")) {
+                apps = data;
+                displayApps();
+            }
+
+            var enabledApps = apps.filter(a => a.Enabled);
+            if (enabledApps.length > 0 && (Date.now() < minimumEnd || enabledApps.some(a => a.IsSyncing))) {
+                clearTimeout(appsPollTimer);
+                appsPollTimer = setTimeout(poll, 2000);
+            }
+        });
+    }
+
+    poll();
+}
+
+function getAppStatus(app) {
+    if (app.IsSyncing)
+        return { label: "primary", text: app.Progress ? "Syncing" : "Waiting" };
+    if (!app.Enabled)
+        return { label: "default", text: "Disabled" };
+    if (!app.LastResult)
+        return { label: "default", text: "Not synced yet" };
+    if (app.LastResult.Error)
+        return { label: "danger", text: "Error" };
+
+    var failed = app.LastResult.Indexers.filter(i => i.Error).length;
+    if (failed > 0)
+        return { label: "warning", text: failed + (failed == 1 ? " indexer failed" : " indexers failed") };
+    return { label: "success", text: "Synced" };
+}
+
+function displayApps() {
+    var appsTemplate = Handlebars.compile($("#apps-table").html());
+    var appsTable = $(appsTemplate({
+        apps: apps.map(function (app) {
+            var status = getAppStatus(app);
+            return Object.assign({ status: status.text, status_label: status.label }, app);
+        })
+    }));
+
+    function onClick(selector, action) {
+        appsTable.find(selector).click(function () {
+            var id = $(this).closest("tr").data("id");
+            action(apps.find(a => a.Id == id), $(this));
+        });
+    }
+
+    onClick(".app-button-sync", function (app) {
+        api.syncApp(app.Id, watchApps).fail(notifyAppError);
+    });
+    onClick(".app-button-enable", enableApp);
+    onClick(".app-button-preview", previewApp);
+    onClick(".app-button-results", function (app) {
+        displayAppResults(app, app.LastResult, false);
+    });
+    onClick(".app-button-edit", displayAppSetup);
+    onClick(".app-button-delete", function (app) {
+        if (confirm("Delete " + app.Name + " from Jackett?\n\nThe indexers already added to the app are kept, but Jackett will no longer update them."))
+            api.deleteApp(app.Id).fail(notifyAppError).always(watchApps);
+    });
+
+    $("#apps").empty().append(appsTable);
+    $("#jackett-sync-apps").prop("disabled", !apps.some(a => a.Enabled && !a.IsSyncing));
+}
+
+function getAppError(xhr) {
+    return xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : "Request to Jackett server failed";
+}
+
+// The error may contain text sent by the app
+function notifyAppError(xhr) {
+    doNotify($("<div>").text(getAppError(xhr)).html(), "danger", "glyphicon glyphicon-alert");
+}
+
+function enableApp(app) {
+    api.updateApp(app.Id, {
+        Name: app.Name,
+        Type: app.Type,
+        Url: app.Url,
+        JackettUrl: app.JackettUrl,
+        NameSuffix: app.NameSuffix,
+        ExcludedIndexers: app.ExcludedIndexers,
+        Enabled: true
+    }, function () {
+        doNotify("App enabled. The sync starts in a few seconds.", "success", "glyphicon glyphicon-ok");
+        watchApps();
+    }).fail(notifyAppError);
+}
+
+function previewApp(app, button) {
+    if (button)
+        button.prop("disabled", true);
+
+    api.previewApp(app.Id, function (result) {
+        displayAppResults(app, result, true);
+    }).fail(notifyAppError).always(function () {
+        if (button)
+            button.prop("disabled", false);
+    });
+}
+
+function displayAppResults(app, result, isPreview) {
+    var resultsTemplate = Handlebars.compile($("#app-results-modal").html());
+    var dialog = $(resultsTemplate({
+        title: app.Name + (isPreview ? " - Preview" : " - Last sync"),
+        error: result.Error,
+        indexers: result.Indexers.map(function (indexer) {
+            var texts = appResultTexts[indexer.Action];
+            return Object.assign({
+                label: indexer.Error ? "danger" : texts.label,
+                text: indexer.Error ? "Error" : (isPreview ? texts.preview : texts.done)
+            }, indexer);
+        }),
+        empty_text: isPreview ? "There is nothing to change." : "There was nothing to change.",
+        can_enable: isPreview && !app.Enabled
+    }));
+
+    dialog.find(".app-results-enable").click(function () {
+        dialog.modal("hide");
+        enableApp(app);
+    });
+
+    $("#modals").html(dialog);
+    dialog.modal("show");
+}
+
+// Shown instead of the saved API key, which is never sent to the browser
+var savedApiKeyMask = "****************";
+
+function displayAppSetup(app) {
+    var isNew = !app;
+    var defaultJackettUrl = baseUrl ? baseUrl + basePath : "";
+    app = app || {
+        Type: appTypes[0].name,
+        Name: appTypes[0].name,
+        JackettUrl: defaultJackettUrl ? "" : window.location.origin + basePath,
+        ExcludedIndexers: []
+    };
+
+    var excludedIds = app.ExcludedIndexers.map(id => id.toLowerCase());
+    var selectableIndexers = configuredIndexers
+        .map(i => ({ id: i.id, name: i.name, excluded: excludedIds.includes(i.id.toLowerCase()) }));
+    // not in the list, but they have to be kept in case they are configured again
+    var hiddenExcludedIds = app.ExcludedIndexers
+        .filter(id => !configuredIndexers.some(i => i.id.toLowerCase() == id.toLowerCase()));
+
+    var setupTemplate = Handlebars.compile($("#app-setup-modal").html());
+    var dialog = $(setupTemplate({
+        app: app,
+        types: appTypes,
+        indexers: selectableIndexers,
+        saved_api_key: app.HasApiKey ? savedApiKeyMask : "",
+        default_jackett_url: defaultJackettUrl
+    }));
+    var message = dialog.find(".app-setup-message");
+    var buttons = dialog.find(".app-setup-test, .app-setup-save");
+
+    function getValue(id) {
+        return dialog.find(id).val().trim();
+    }
+
+    function getRequest() {
+        return {
+            Name: getValue("#app-name"),
+            Type: dialog.find("#app-type").val(),
+            Url: getValue("#app-url"),
+            ApiKey: getValue("#app-api-key") == savedApiKeyMask ? "" : getValue("#app-api-key"),
+            JackettUrl: getValue("#app-jackett-url"),
+            NameSuffix: getValue("#app-name-suffix"),
+            ExcludedIndexers: (dialog.find("#app-excluded").val() || []).concat(hiddenExcludedIds),
+            Enabled: dialog.find("#app-enabled").is(":checked")
+        };
+    }
+
+    function showMessage(text, type) {
+        message.removeClass("alert-success alert-danger").addClass("alert-" + type).text(text).show();
+    }
+
+    function send(button, request) {
+        var originalContent = button.html();
+        message.hide();
+        buttons.prop("disabled", true);
+        button.html($("#spinner").html());
+        request.fail(function (xhr) {
+            showMessage(getAppError(xhr), "danger");
+        }).always(function () {
+            button.html(originalContent);
+            buttons.prop("disabled", false);
+        });
+    }
+
+    dialog.find("#app-type").change(function () {
+        var type = appTypes.find(t => t.name == $(this).val());
+        dialog.find("#app-url").attr("placeholder", type.url);
+        if (appTypes.some(t => t.name == getValue("#app-name")))
+            dialog.find("#app-name").val(type.name);
+    });
+    // not triggered as a change, because it must not rename the app
+    dialog.find("#app-url").attr("placeholder", appTypes.find(t => t.name == app.Type).url);
+
+    dialog.find("#app-jackett-url").on("input", function () {
+        var url = getValue("#app-jackett-url") || defaultJackettUrl;
+        var isLocal = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])([:\/]|$)/i.test(url);
+        dialog.find("#app-localhost-warning").toggle(isLocal);
+        dialog.find("#app-external-warning").toggle(!isLocal && !externalAccess && url !== "");
+    });
+
+    if (app.HasApiKey) {
+        dialog.find("#app-api-key").focus(function () {
+            if (this.value == savedApiKeyMask)
+                this.value = "";
+        }).blur(function () {
+            if (this.value.trim() == "")
+                this.value = savedApiKeyMask;
+        });
+    }
+
+    dialog.find(".app-setup-test").click(function () {
+        send($(this), api.testApp(app.Id, getRequest(), function () {
+            showMessage("Connected to " + dialog.find("#app-type").val() + ".", "success");
+        }));
+    });
+
+    dialog.find(".app-setup-form").submit(function (event) {
+        event.preventDefault();
+        if (buttons.prop("disabled"))
+            return;
+
+        var onSuccess = function (savedApp) {
+            dialog.one("hidden.bs.modal", function () {
+                if (isNew)
+                    previewApp(savedApp);
+            }).modal("hide");
+            watchApps();
+        };
+        send(dialog.find(".app-setup-save"),
+            isNew ? api.addApp(getRequest(), onSuccess) : api.updateApp(app.Id, getRequest(), onSuccess));
+    });
+
+    $("#modals").html(dialog);
+    dialog.find("#app-jackett-url").trigger("input");
+    dialog.find("#app-excluded").multiselect({
+        maxHeight: 300,
+        enableFiltering: true,
+        enableCaseInsensitiveFiltering: true,
+        nonSelectedText: "None",
+        disableIfEmpty: true,
+        disabledText: "No configured indexers yet"
+    });
+    dialog.modal("show");
+}
+
 function bindUIButtons() {
+    $("#jackett-add-app").click(function () {
+        displayAppSetup();
+    });
+
+    $("#jackett-sync-apps").click(function () {
+        api.syncAllApps(watchApps).fail(notifyAppError);
+    });
+
     $('body').on('click', '.downloadlink', function (e, b) {
         $(e.target).addClass('jackettdownloaded');
     });

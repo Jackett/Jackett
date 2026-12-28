@@ -29,8 +29,8 @@
     <link rel="stylesheet" type="text/css" href="../bootstrap/bootstrap.min.css?changed=2017083001">
     <link rel="stylesheet" type="text/css" href="../animate.css?changed=2017083001">
     <link rel="stylesheet" type="text/css" href="../css/tagify.css?changed=11662">
-    <link rel="stylesheet" type="text/css" href="../custom.css?changed=20260908001" media="only screen and (min-device-width: 480px)">
-    <link rel="stylesheet" type="text/css" href="../custom_mobile.css?changed=20240225001" media="only screen and (max-device-width: 480px)">
+    <link rel="stylesheet" type="text/css" href="../custom.css?changed=20261228001" media="only screen and (min-device-width: 480px)">
+    <link rel="stylesheet" type="text/css" href="../custom_mobile.css?changed=20261228001" media="only screen and (max-device-width: 480px)">
     <link rel="stylesheet" type="text/css" href="../css/jquery.dataTables.min.css?changed=2017083001">
     <link rel="stylesheet" type="text/css" href="../css/bootstrap-multiselect.css?changed=20230107001" />
     <link rel="stylesheet" type="text/css" href="../css/font-awesome.min.css?changed=2017083001">
@@ -89,11 +89,25 @@
         <div id="indexers"></div>
         <hr />
 
+        <div class="pull-right">
+            <button id="jackett-add-app" class="btn btn-success btn-sm">
+                <span class="glyphicon glyphicon-plus" aria-hidden="true"></span> Add app
+            </button>
+            <button id="jackett-sync-apps" class="btn btn-primary btn-sm" disabled>
+                <span class="glyphicon glyphicon-refresh" aria-hidden="true"></span> Sync all
+            </button>
+        </div>
+        <h3>Apps</h3>
+        <p>Keeps the indexers of Sonarr, Radarr and Lidarr in sync with the ones configured in Jackett. All the enabled apps are also synced automatically when Jackett starts, when an indexer changes and every 6 hours.</p>
+        <div id="apps"></div>
+        <hr />
+
         <div class="input-area">
-            <h4>Adding a Jackett indexer in Sonarr or Radarr</h4>
+            <h4>Adding a Jackett indexer manually in Sonarr, Radarr or Lidarr</h4>
+            <p>Not needed for the apps added in the <b>Apps</b> section, which are kept in sync automatically.</p>
             <ol>
                 <li>Go to <b>Settings > Indexers > Add > Torznab > Custom</b>.</li>
-                <li>Click on the indexers corresponding <button type="button" class="disabled btn btn-xs btn-info">Copy Torznab Feed</button> button and paste it into the Sonarr/Radarr <b>URL</b> field.</li>
+                <li>Click on the indexers corresponding <button type="button" class="disabled btn btn-xs btn-info">Copy Torznab Feed</button> button and paste it into the Sonarr/Radarr/Lidarr <b>URL</b> field.</li>
                 <li>For the <b>API key</b> click the <b>copy</b> button at the top right of the dashboard.</li>
                 <li>Configure the correct category IDs via the <b>(Anime) Categories</b> options. See the Jackett indexer configuration for a list of supported categories.</li>
             </ol>
@@ -777,6 +791,191 @@
         </div>
     </script>
 
+    <script id="apps-table" type="text/x-handlebars-template">
+        <div>
+            {{#if apps}}
+            <table class="dataTable compact cell-border hover stripe table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Status</th>
+                        <th>Last sync</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each apps}}
+                    <tr data-id="{{Id}}">
+                        <td><a target="_blank" href="{{Url}}" rel="noreferrer">{{Name}}</a> <span class="label label-default">{{Type}}</span></td>
+                        <td class="app-status">
+                            <span class="label label-{{status_label}}">{{status}}</span>
+                            {{#if Progress}}
+                            <div>{{Progress.Current}} of {{Progress.Total}}: {{Progress.Name}}</div>
+                            {{/if}}
+                            {{#if LastResult.Error}}
+                            <div class="app-error">{{LastResult.Error}}</div>
+                            {{/if}}
+                        </td>
+                        <td>{{#if LastResult}}{{dateFormat LastResult.Date}}{{else}}Never{{/if}}</td>
+                        <td class="fit">
+                            <div class="indexer-buttons">
+                                {{#if Enabled}}
+                                <button title="Sync now" class="btn btn-primary btn-xs app-button-sync"{{#if IsSyncing}} disabled{{/if}}>
+                                    <span class="glyphicon glyphicon-refresh{{#if IsSyncing}} spinner{{/if}}" aria-hidden="true"></span> Sync now
+                                </button>
+                                {{else}}
+                                <button title="Enable and sync" class="btn btn-success btn-xs app-button-enable">
+                                    <span class="glyphicon glyphicon-play" aria-hidden="true"></span> Enable
+                                </button>
+                                {{/if}}
+                                <button title="Show what a sync would do, without changing anything" class="btn btn-info btn-xs app-button-preview">Preview</button>
+                                <button title="Show the result of the last sync" class="btn btn-info btn-xs app-button-results"{{#unless LastResult}} disabled{{/unless}}>Results</button>
+                                <button title="Configure" class="btn btn-primary btn-xs app-button-edit">
+                                    <span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+                                </button>
+                                <button title="Delete" class="btn btn-danger btn-xs app-button-delete">
+                                    <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+            {{else}}
+            <p class="text-muted">No apps yet.</p>
+            {{/if}}
+        </div>
+    </script>
+
+    <script id="app-setup-modal" type="text/x-handlebars-template">
+        <div class="modal fade" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                        <h4 class="modal-title">{{#if app.Id}}Edit {{app.Name}}{{else}}Add app{{/if}}</h4>
+                    </div>
+                    <form class="app-setup-form" autocomplete="off">
+                        <div class="modal-body">
+                            <div class="form-group">
+                                <label for="app-type">Type</label>
+                                <select id="app-type" class="form-control">
+                                    {{#each types}}
+                                    <option value="{{name}}"{{#if_eq name ../app.Type}} selected{{/if_eq}}>{{name}}</option>
+                                    {{/each}}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="app-name">Name</label>
+                                <input id="app-name" class="form-control" type="text" value="{{app.Name}}">
+                            </div>
+                            <div class="form-group">
+                                <label for="app-url">App URL</label>
+                                <input id="app-url" class="form-control" type="text" value="{{app.Url}}">
+                                <p class="help-block">As seen from Jackett. Include the base path if the app has one.</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="app-api-key">App API key</label>
+                                <input id="app-api-key" class="form-control" type="password" autocomplete="new-password" value="{{saved_api_key}}">
+                                <p class="help-block">{{#if app.HasApiKey}}Type a new one to replace it.{{else}}In the app, go to Settings &gt; General.{{/if}}</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="app-jackett-url">Jackett URL</label>
+                                <input id="app-jackett-url" class="form-control" type="text" value="{{app.JackettUrl}}" placeholder="{{default_jackett_url}}">
+                                <p class="help-block">As seen from the app.{{#if default_jackett_url}} Leave blank to use the Base URL override.{{/if}}</p>
+                                <div id="app-localhost-warning" class="alert alert-warning" role="alert">
+                                    This address only works if the app is on the same machine as Jackett and neither of them runs in its own container.
+                                </div>
+                                <div id="app-external-warning" class="alert alert-warning" role="alert">
+                                    <b>External access</b> is disabled, so Jackett only accepts connections from its own machine. Enable it in the Jackett configuration if the app is on another machine or in a container.
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="app-name-suffix">Name suffix</label>
+                                <input id="app-name-suffix" class="form-control" type="text" value="{{app.NameSuffix}}" placeholder="(Jackett)">
+                                <p class="help-block">Added to the indexer names in the app, for example "1337x (Jackett)".</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="app-excluded">Excluded indexers</label>
+                                <div>
+                                    <select id="app-excluded" multiple="multiple">
+                                        {{#each indexers}}
+                                        <option value="{{id}}"{{#if excluded}} selected{{/if}}>{{name}}</option>
+                                        {{/each}}
+                                    </select>
+                                </div>
+                                <p class="help-block">They are not added to the app. If Jackett already added them, they are removed from it.</p>
+                            </div>
+                            {{#if app.Id}}
+                            <div class="checkbox">
+                                <label><input id="app-enabled" type="checkbox"{{#if app.Enabled}} checked{{/if}}> Enabled</label>
+                            </div>
+                            {{else}}
+                            <p>The app is added disabled, so you can check the changes before enabling it.</p>
+                            {{/if}}
+                            <div class="app-setup-message alert" role="alert"></div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-warning app-setup-test">Test</button>
+                            <button type="submit" class="btn btn-primary app-setup-save">{{#if app.Id}}Save{{else}}Add{{/if}}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <script id="app-results-modal" type="text/x-handlebars-template">
+        <div class="modal fade" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                        <h4 class="modal-title">{{title}}</h4>
+                    </div>
+                    <div class="modal-body app-results">
+                        {{#if error}}
+                        <div class="alert alert-danger" role="alert">{{error}}</div>
+                        {{/if}}
+                        {{#if indexers}}
+                        <table class="dataTable compact cell-border hover stripe">
+                            <thead>
+                                <tr>
+                                    <th>Indexer</th>
+                                    <th>Result</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{#each indexers}}
+                                <tr>
+                                    <td>{{Name}}</td>
+                                    <td>
+                                        <span class="label label-{{label}}">{{text}}</span>
+                                        {{#if Error}}
+                                        <div class="app-error">{{Error}}</div>
+                                        {{/if}}
+                                    </td>
+                                </tr>
+                                {{/each}}
+                            </tbody>
+                        </table>
+                        {{else}}{{#unless error}}
+                        <p>{{empty_text}}</p>
+                        {{/unless}}{{/if}}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                        {{#if can_enable}}
+                        <button type="button" class="btn btn-success app-results-enable">Enable and sync</button>
+                        {{/if}}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </script>
+
     <script id="jackett-filters" type="text/x-handlebars-template">
         <button id="jackett-filters-dropdown" type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Filter <span class="caret"></span>
         </button>
@@ -796,7 +995,7 @@
         <span class="fa fa-search"></span>
     </script>
 
-    <script type="text/javascript" src="../libs/api.js?changed=2017083001"></script>
-    <script type="text/javascript" src="../custom.js?changed=20240420v1"></script>
+    <script type="text/javascript" src="../libs/api.js?changed=20261228001"></script>
+    <script type="text/javascript" src="../custom.js?changed=20261228001"></script>
 </body>
 </html>

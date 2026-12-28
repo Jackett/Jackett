@@ -449,6 +449,105 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task SyncingAnAppDoesNotSyncTheOthersAsync()
+        {
+            _indexers.Add("foo", 5000);
+            await AddEnabledAppAsync(Request("http://other:8989"));
+            var id = await AddEnabledAppAsync(Request());
+            var urls = new List<string>();
+            _arr.OnRead = connection =>
+            {
+                urls.Add(connection.Url);
+                return Task.CompletedTask;
+            };
+
+            await _service.SyncAsync(id);
+
+            Assert.AreEqual(new[] { "http://sonarr:8989" }, urls);
+            Assert.AreEqual(1, _service.GetApps().Count(a => a.LastResult != null));
+        }
+
+        [Test]
+        public async Task EditingAnAppSyncsOnlyThatAppAsync()
+        {
+            _service = CreateService(TimeSpan.FromMilliseconds(100));
+            _indexers.Add("foo", 5000);
+            await AddEnabledAppAsync(Request("http://other:8989"));
+            var id = await AddEnabledAppAsync(Request());
+            await Task.Delay(700);
+            var urls = new List<string>();
+            _arr.OnRead = connection =>
+            {
+                urls.Add(connection.Url);
+                return Task.CompletedTask;
+            };
+
+            _service.UpdateApp(id, Request());
+            await Task.Delay(700);
+            Assert.AreEqual(new[] { "http://sonarr:8989" }, urls);
+
+            // the apps with their own Jackett URL are not affected by the global one
+            _service.RequestSyncAfterBaseUrlChange();
+            await Task.Delay(700);
+            Assert.AreEqual(1, urls.Count);
+        }
+
+        [Test]
+        public async Task EditingAnAppCancelsItsRunningSyncAsync()
+        {
+            _indexers.Add("foo", 5000);
+            _indexers.Add("bar", 5000);
+            var id = await AddEnabledAppAsync(Request());
+            _arr.HangWrites = true;
+            var sync = _service.SyncAsync(id);
+            for (var i = 0; i < 100 && _arr.Writes == 0; i++)
+                await Task.Delay(50);
+
+            var app = _service.GetApps().Single();
+            Assert.IsTrue(app.IsSyncing);
+            Assert.AreEqual("bar (Jackett)", app.Progress.Name);
+            Assert.AreEqual(1, app.Progress.Current);
+            Assert.AreEqual(2, app.Progress.Total);
+
+            _service.UpdateApp(id, Request());
+            Assert.AreSame(sync, await Task.WhenAny(sync, Task.Delay(5000)));
+            Assert.AreEqual(1, _arr.Writes);
+            app = _service.GetApps().Single();
+            Assert.IsFalse(app.IsSyncing);
+            Assert.IsNull(app.Progress);
+            Assert.IsNull(app.LastResult);
+
+            _arr.HangWrites = false;
+            await _service.SyncAsync(id);
+            Assert.AreEqual(2, _arr.Remotes.Count);
+        }
+
+        [Test]
+        public async Task SuffixCanBeChangedAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var id = await AddEnabledAppAsync(Request());
+            await _service.SyncAsync(id);
+
+            var request = Request();
+            request.NameSuffix = " [J] ";
+            _service.UpdateApp(id, request);
+            await _service.SyncAsync(id);
+            Assert.AreEqual("foo [J]", _arr.Remotes.Single().Name);
+            Assert.AreEqual("[J]", _service.GetApps().Single().NameSuffix);
+
+            await _service.SyncAsync(id);
+            Assert.IsEmpty(LastResult().Indexers);
+
+            // still owned after changing the address of the app
+            request.Url = "http://second:8989";
+            _service.UpdateApp(id, request);
+            _indexers.Unconfigure("foo");
+            await _service.SyncAsync(id);
+            Assert.IsEmpty(_arr.Remotes);
+        }
+
+        [Test]
         public void NoticesAreIgnoredAfterDispose()
         {
             _service.Dispose();
@@ -511,6 +610,7 @@ namespace Jackett.Test.Common.Services.AppSync
             public Func<ArrConnection, Task> OnTest { get; set; }
             public Func<ArrConnection, Task> OnRead { get; set; }
             public Func<AppSyncAction, Task> OnWrite { get; set; }
+            public bool HangWrites { get; set; }
             public int Reads { get; private set; }
             public int Writes { get; private set; }
             public ArrConnection LastConnection { get; private set; }
@@ -547,26 +647,27 @@ namespace Jackett.Test.Common.Services.AppSync
             public async Task<int> CreateIndexerAsync(ArrConnection connection, JObject template, AppSyncAction action,
                                                       string jackettApiKey, CancellationToken cancellationToken = default)
             {
-                await WriteAsync(action, jackettApiKey);
+                await WriteAsync(action, jackettApiKey, cancellationToken);
                 return Apply(AddRemote(action.Name, null), action).Id;
             }
 
             public async Task UpdateIndexerAsync(ArrConnection connection, AppSyncAction action, string jackettApiKey,
                                                  CancellationToken cancellationToken = default)
             {
-                await WriteAsync(action, jackettApiKey);
+                await WriteAsync(action, jackettApiKey, cancellationToken);
                 Apply(Remotes.Single(r => r.Id == action.RemoteId), action);
             }
 
             public async Task DeleteIndexerAsync(ArrConnection connection, AppSyncAction action,
                                                  CancellationToken cancellationToken = default)
             {
-                await WriteAsync(action, null);
+                await WriteAsync(action, null, cancellationToken);
                 Remotes.RemoveAll(r => r.Id == action.RemoteId);
             }
 
             private static AppSyncRemoteIndexer Apply(AppSyncRemoteIndexer remote, AppSyncAction action)
             {
+                remote.Name = action.NewName ?? remote.Name;
                 remote.BaseUrl = action.BaseUrl;
                 remote.Categories = action.Categories;
                 remote.AnimeCategories = action.AnimeCategories;
@@ -580,11 +681,14 @@ namespace Jackett.Test.Common.Services.AppSync
                 return OnRead?.Invoke(connection) ?? Task.CompletedTask;
             }
 
-            private Task WriteAsync(AppSyncAction action, string jackettApiKey)
+            private async Task WriteAsync(AppSyncAction action, string jackettApiKey, CancellationToken cancellationToken)
             {
                 Writes++;
                 LastJackettKey = jackettApiKey;
-                return OnWrite?.Invoke(action) ?? Task.CompletedTask;
+                if (HangWrites)
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                if (OnWrite != null)
+                    await OnWrite(action);
             }
         }
 

@@ -14,7 +14,7 @@ namespace Jackett.Common.Services.AppSync
     /// </summary>
     public static class AppSyncPlanner
     {
-        public const string NameSuffix = " (Jackett)";
+        public const string DefaultNameSuffix = "(Jackett)";
 
         private static readonly Regex _TorznabUrlRegex = new Regex(
             "/indexers/([^/]+)/results/torznab", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -33,7 +33,9 @@ namespace Jackett.Common.Services.AppSync
                 return plan;
 
             var currentIds = GetCurrentIds(loadedIndexers);
-            var remotes = GetRemoteMatches(app, remoteIndexers, currentIds, plan);
+            var names = loadedIndexers.GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase)
+                                      .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.OrdinalIgnoreCase);
+            var remotes = GetRemoteMatches(app, remoteIndexers, currentIds, names, plan);
 
             var excludedIds = new HashSet<string>(
                 app.ExcludedIndexers.Select(id => ResolveId(id, currentIds)), StringComparer.OrdinalIgnoreCase);
@@ -96,7 +98,8 @@ namespace Jackett.Common.Services.AppSync
             {
                 Type = AppSyncActionType.Create,
                 IndexerId = indexer.Id,
-                Name = indexer.Name + NameSuffix,
+                Name = GetName(indexer.Name, app.NameSuffix),
+                OwnedName = GetName(indexer.Name, app.NameSuffix),
                 BaseUrl = $"{GetIndexersUrl(app)}{indexer.Id}/results/torznab/",
                 Categories = categories,
                 AnimeCategories = app.Type == AppSyncAppType.Sonarr
@@ -124,11 +127,17 @@ namespace Jackett.Common.Services.AppSync
                 };
             }
 
-            if (!NeedsUpdate(owned, action, apiKeyHash))
+            // follow the changes of the suffix, but respect the names chosen by the user
+            var lastName = owned.Record?.Name ?? GetName(indexer.Name, null);
+            if (owned.Remote.Name == lastName && lastName != action.Name)
+                action.NewName = action.Name;
+
+            if (action.NewName == null && !NeedsUpdate(owned, action, apiKeyHash))
                 return null;
 
             action.Type = AppSyncActionType.Update;
             action.Name = owned.Remote.Name;
+            action.OwnedName = action.NewName ?? lastName;
             action.RemoteId = owned.Remote.Id;
             action.RemoteBaseUrl = owned.Remote.BaseUrl;
             return action;
@@ -147,7 +156,7 @@ namespace Jackett.Common.Services.AppSync
 
         private static ILookup<string, RemoteMatch> GetRemoteMatches(
             AppSyncApp app, IEnumerable<AppSyncRemoteIndexer> remoteIndexers, IDictionary<string, string> currentIds,
-            AppSyncPlan plan)
+            IDictionary<string, string> names, AppSyncPlan plan)
         {
             var matches = new Dictionary<int, RemoteMatch>();
             foreach (var remote in remoteIndexers)
@@ -156,11 +165,13 @@ namespace Jackett.Common.Services.AppSync
                 if (urlMatch.Success)
                 {
                     var urlId = Uri.UnescapeDataString(urlMatch.Groups[1].Value);
+                    var indexerId = ResolveId(urlId, currentIds);
+                    names.TryGetValue(indexerId, out var name);
                     matches[remote.Id] = new RemoteMatch
                     {
                         Remote = remote,
-                        IndexerId = ResolveId(urlId, currentIds),
-                        IsOwned = CanBeAdopted(app, remote, urlId)
+                        IndexerId = indexerId,
+                        IsOwned = CanBeAdopted(app, remote, urlId, name)
                     };
                 }
             }
@@ -170,7 +181,7 @@ namespace Jackett.Common.Services.AppSync
                 // The user may have edited the remote indexer, or the app may have reused its ID
                 if (matches.TryGetValue(record.RemoteId, out var match) &&
                     string.Equals(match.IndexerId, ResolveId(record.IndexerId, currentIds), StringComparison.OrdinalIgnoreCase) &&
-                    (!record.NeedsConfirmation || HasNameSuffix(match.Remote)))
+                    (!record.NeedsConfirmation || match.Remote.Name == record.Name || HasDefaultSuffix(match.Remote)))
                 {
                     match.Record = record;
                     match.IsOwned = true;
@@ -185,15 +196,18 @@ namespace Jackett.Common.Services.AppSync
         }
 
         // Indexers created by the external sync script are recognized by their name and by pointing to this Jackett.
+        // A custom suffix could be any word, so with it the whole name has to match.
         // The "all" indexer and the filters (type:public, tag:foo...) are never synchronized, so the user created them
-        private static bool CanBeAdopted(AppSyncApp app, AppSyncRemoteIndexer remote, string urlId) =>
-            HasNameSuffix(remote) &&
+        private static bool CanBeAdopted(AppSyncApp app, AppSyncRemoteIndexer remote, string urlId, string name) =>
+            (HasDefaultSuffix(remote) || (name != null && remote.Name == GetName(name, app.NameSuffix))) &&
             remote.BaseUrl.StartsWith(GetIndexersUrl(app), StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(urlId, "all", StringComparison.OrdinalIgnoreCase) &&
             !urlId.Contains(":");
 
-        private static bool HasNameSuffix(AppSyncRemoteIndexer remote) =>
-            remote.Name != null && remote.Name.EndsWith(NameSuffix, StringComparison.Ordinal);
+        private static bool HasDefaultSuffix(AppSyncRemoteIndexer remote) =>
+            remote.Name != null && remote.Name.EndsWith($" {DefaultNameSuffix}", StringComparison.Ordinal);
+
+        private static string GetName(string indexerName, string suffix) => $"{indexerName} {suffix ?? DefaultNameSuffix}";
 
         private static string GetIndexersUrl(AppSyncApp app) => $"{app.JackettUrl.TrimEnd('/')}/api/v2.0/indexers/";
 

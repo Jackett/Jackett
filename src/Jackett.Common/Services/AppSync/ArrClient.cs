@@ -19,18 +19,24 @@ namespace Jackett.Common.Services.AppSync
     public class ArrClient : IArrClient
     {
         // The apps test the tracker when an indexer is saved, and it can be slow
-        private static readonly TimeSpan _DefaultTimeout = TimeSpan.FromSeconds(120);
+        private static readonly TimeSpan _DefaultTimeout = TimeSpan.FromSeconds(15);
+        private static readonly TimeSpan _DefaultSaveTimeout = TimeSpan.FromSeconds(30);
 
         private readonly HttpClient _httpClient;
+        private readonly TimeSpan _timeout;
+        private readonly TimeSpan _saveTimeout;
 
         public ArrClient()
-            : this(CreateHandler(), _DefaultTimeout)
+            : this(CreateHandler(), _DefaultTimeout, _DefaultSaveTimeout)
         {
         }
 
-        public ArrClient(HttpMessageHandler handler, TimeSpan timeout)
+        public ArrClient(HttpMessageHandler handler, TimeSpan timeout, TimeSpan saveTimeout)
         {
-            _httpClient = new HttpClient(handler) { Timeout = timeout };
+            // each request has its own timeout
+            _httpClient = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+            _timeout = timeout;
+            _saveTimeout = saveTimeout;
         }
 
         public async Task TestConnectionAsync(ArrConnection connection, CancellationToken cancellationToken = default)
@@ -89,6 +95,8 @@ namespace Jackett.Common.Services.AppSync
         {
             var indexer = await FindUnchangedIndexerAsync(connection, action, cancellationToken).ConfigureAwait(false) ??
                           throw new ArrException($"The indexer no longer exists in {connection.Type}");
+            if (action.NewName != null)
+                indexer["name"] = action.NewName;
             SetFields(connection, indexer, action, jackettApiKey);
 
             await SendAsync(connection, HttpMethod.Put, $"indexer/{action.RemoteId}?forceSave=true", indexer, cancellationToken)
@@ -144,9 +152,14 @@ namespace Jackett.Common.Services.AppSync
             if (body != null)
                 request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
 
+            // when an indexer is saved, the app connects to Jackett and tests the tracker before it responds
+            var timeout = body == null ? _timeout : _saveTimeout;
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cancellation.CancelAfter(timeout);
+
             try
             {
-                using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                using var response = await _httpClient.SendAsync(request, cancellation.Token).ConfigureAwait(false);
                 var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                     throw new ArrException(GetErrorMessage(connection, response.StatusCode, content));
@@ -154,7 +167,9 @@ namespace Jackett.Common.Services.AppSync
             }
             catch (OperationCanceledException e) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new ArrException($"{connection.Type} did not respond within {_httpClient.Timeout.TotalSeconds:0} seconds", e);
+                var hint = body == null ? "" : ". Check that it can reach the Jackett URL. The tracker may also be too slow";
+                throw new ArrException(
+                    $"{connection.Type} did not respond within {timeout.TotalSeconds:0} seconds{hint}", e);
             }
             catch (HttpRequestException e)
             {

@@ -280,7 +280,7 @@ namespace Jackett.Server.Controllers
 
                 // the apps that use the default Jackett URL need the new one. If the host restarts, it syncs anyway
                 if (baseUrlOverride != originalBaseUrlOverride)
-                    appSyncService.RequestSync();
+                    appSyncService.RequestSyncAfterBaseUrlChange();
             }
 
             serverConfig.ConfigChanged();

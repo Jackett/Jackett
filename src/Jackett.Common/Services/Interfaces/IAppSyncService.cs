@@ -19,7 +19,7 @@ namespace Jackett.Common.Services.Interfaces
         /// </summary>
         Task<AppSyncAppResponse> AddAppAsync(AppSyncAppRequest request);
 
-        /// <summary>Updates an app and requests a sync</summary>
+        /// <summary>Updates an app, stops its running sync, and requests a new one if it is enabled</summary>
         AppSyncAppResponse UpdateApp(string id, AppSyncAppRequest request);
 
         /// <summary>Forgets the app. Its indexers are not deleted</summary>
@@ -45,6 +45,9 @@ namespace Jackett.Common.Services.Interfaces
         /// Several requests in a row result in only one sync.
         /// </summary>
         void RequestSync();
+
+        /// <summary>Like RequestSync, but only for the apps that use the Base URL Override</summary>
+        void RequestSyncAfterBaseUrlChange();
 
         /// <summary>Starts the periodic sync, which recovers from trackers and apps that were down</summary>
         void Start();

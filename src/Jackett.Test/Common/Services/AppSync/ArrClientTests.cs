@@ -32,7 +32,7 @@ namespace Jackett.Test.Common.Services.AppSync
         public void SetUp()
         {
             _handler = new FakeHandler();
-            _client = new ArrClient(_handler, TimeSpan.FromSeconds(30));
+            _client = new ArrClient(_handler, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         }
 
         [TestCase(AppSyncAppType.Sonarr, "http://app:8989", "http://app:8989/api/v3/system/status")]
@@ -154,6 +154,19 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task UpdateRenamesOnlyIfRequestedAsync()
+        {
+            _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(7, OldUrl, 5030)));
+            _handler.Reply(HttpStatusCode.Accepted, "");
+            var action = Action(7);
+            action.NewName = "Foo [J]";
+
+            await _client.UpdateIndexerAsync(Connection(), action, JackettKey);
+
+            Assert.AreEqual("Foo [J]", (string)JObject.Parse(_handler.Requests[1].Body)["name"]);
+        }
+
+        [Test]
         public async Task DeletesIndexerAsync()
         {
             _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(7, OldUrl, 5000)));
@@ -221,10 +234,15 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public void ExplainsTimeout()
         {
-            _client = new ArrClient(_handler, TimeSpan.FromSeconds(1));
+            _client = new ArrClient(_handler, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
             _handler.ReplyNever();
 
             AssertError("Sonarr did not respond within 1 seconds", () => _client.GetIndexersAsync(Connection()));
+
+            _handler.ReplyNever();
+            AssertError("Sonarr did not respond within 2 seconds. Check that it can reach the Jackett URL. " +
+                        "The tracker may also be too slow",
+                        () => _client.CreateIndexerAsync(Connection(), Indexer(0, ""), Action(null), JackettKey));
         }
 
         [Test]

@@ -391,3 +391,21 @@ input#searchquery {
 #searchResults .indexers .no-results{
     color: Grey;
 }
+
+.app-error {
+    color: #c9302c;
+    overflow-wrap: anywhere;
+}
+
+#apps table, .app-results table {
+    border-bottom: 1px solid #ddd;
+}
+
+#app-localhost-warning, #app-external-warning, .app-setup-message {
+    display: none;
+}
+
+.app-setup-message {
+    margin-bottom: 0;
+    overflow-wrap: anywhere;
+}

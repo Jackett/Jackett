@@ -34,6 +34,9 @@ namespace Jackett.Common.Models.Config
         // Jackett address as seen from the app. Null to use the Base URL Override of the server configuration
         public string JackettUrl { get; set; }
 
+        // Added to the names of the indexers created by Jackett. Null to use the default one
+        public string NameSuffix { get; set; }
+
         public bool Enabled { get; set; } = true;
         public List<string> ExcludedIndexers { get; set; } = new List<string>();
 
@@ -48,6 +51,9 @@ namespace Jackett.Common.Models.Config
     {
         public string IndexerId { get; set; }
         public int RemoteId { get; set; }
+
+        // Last name set by Jackett. If the remote one is different, the user renamed it
+        public string Name { get; set; }
 
         // Hash of the last Jackett API key sent. Stored per indexer so a failed update is retried in the next sync
         public string ApiKeyHash { get; set; }

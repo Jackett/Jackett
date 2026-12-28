@@ -36,6 +36,12 @@ namespace Jackett.Common.Services.AppSync
         public string IndexerId { get; set; }
         public string Name { get; set; }
 
+        // Only for Update, if the indexer has to be renamed
+        public string NewName { get; set; }
+
+        // Only for Create and Update. Name to remember as the last one set by Jackett
+        public string OwnedName { get; set; }
+
         // Null when the indexer has to be created
         public int? RemoteId { get; set; }
 
