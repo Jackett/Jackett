@@ -1493,6 +1493,10 @@ function watchApps() {
                 clearTimeout(appsPollTimer);
                 appsPollTimer = setTimeout(poll, 2000);
             }
+        }).fail(function () {
+            // Jackett may be restarting
+            clearTimeout(appsPollTimer);
+            appsPollTimer = setTimeout(poll, 5000);
         });
     }
 
