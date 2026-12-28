@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using Jackett.Common.Models.Config;
+
+namespace Jackett.Common.Services.AppSync
+{
+    // Indexer loaded in Jackett, configured or not
+    public class AppSyncLocalIndexer
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public bool IsConfigured { get; set; }
+        public IReadOnlyCollection<string> Replaces { get; set; } = Array.Empty<string>();
+        public IReadOnlyCollection<int> Categories { get; set; } = Array.Empty<int>();
+    }
+
+    // Indexer that exists in the app
+    public class AppSyncRemoteIndexer
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string BaseUrl { get; set; }
+        public IReadOnlyCollection<int> Categories { get; set; } = Array.Empty<int>();
+        public IReadOnlyCollection<int> AnimeCategories { get; set; } = Array.Empty<int>();
+    }
+
+    public enum AppSyncActionType
+    {
+        Create,
+        Update,
+        Delete,
+
+        // Created by the user. Only reported, never changed
+        AlreadyExists
+    }
+
+    public class AppSyncAction
+    {
+        public AppSyncActionType Type { get; set; }
+        public string IndexerId { get; set; }
+        public string Name { get; set; }
+
+        // Null when the indexer has to be created
+        public int? RemoteId { get; set; }
+
+        // The properties below are only set for Create and Update
+        public string BaseUrl { get; set; }
+        public IReadOnlyCollection<int> Categories { get; set; }
+
+        // Null when the app does not support anime categories
+        public IReadOnlyCollection<int> AnimeCategories { get; set; }
+    }
+
+    public class AppSyncPlan
+    {
+        public List<AppSyncAction> Actions { get; } = new List<AppSyncAction>();
+
+        // Ownership records to forget: the remote indexer is gone or now points to something else
+        public List<AppSyncOwnedIndexer> StaleRecords { get; } = new List<AppSyncOwnedIndexer>();
+    }
+}

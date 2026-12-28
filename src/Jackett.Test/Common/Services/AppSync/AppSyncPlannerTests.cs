@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Jackett.Common.Models.Config;
+using Jackett.Common.Services.AppSync;
+using Newtonsoft.Json;
+using NUnit.Framework;
+using Assert = NUnit.Framework.Assert;
+
+namespace Jackett.Test.Common.Services.AppSync
+{
+    [TestFixture]
+    public class AppSyncPlannerTests
+    {
+        private const string JackettUrl = "http://jackett:9117";
+        private const string KeyHash = "hash";
+
+        [TestCase(AppSyncAppType.Sonarr, new[] { 5000, 5070, 5999 })]
+        [TestCase(AppSyncAppType.Radarr, new[] { 2000, 2040, 2999 })]
+        [TestCase(AppSyncAppType.Lidarr, new[] { 3000, 3010, 3040, 3999 })]
+        public void GetAppCategoriesReturnsOnlyTheOnesOfTheApp(AppSyncAppType type, int[] expected)
+        {
+            var categories = new[]
+            {
+                100044, 6000, 5999, 5070, 5000, 5000, 4000, 3999, 3040, 3030, 3020, 3010, 3000, 2999, 2040, 2000, 1000
+            };
+
+            Assert.AreEqual(expected, AppSyncPlanner.GetAppCategories(type, categories));
+        }
+
+        [Test]
+        public void CreatesMissingIndexer()
+        {
+            var plan = Build(App(), new[] { Local("Foo", 5000, 5040, 2000) });
+
+            var action = plan.Actions.Single();
+            Assert.AreEqual(AppSyncActionType.Create, action.Type);
+            Assert.AreEqual("Foo", action.IndexerId);
+            Assert.AreEqual("Foo name (Jackett)", action.Name);
+            Assert.IsNull(action.RemoteId);
+            Assert.AreEqual("http://jackett:9117/api/v2.0/indexers/Foo/results/torznab/", action.BaseUrl);
+            Assert.AreEqual(new[] { 5000, 5040 }, action.Categories);
+        }
+
+        [Test]
+        public void KeepsBasePathOfJackettUrl()
+        {
+            var app = App();
+            app.JackettUrl = "https://example.com/jackett/";
+
+            var action = Build(app, new[] { Local("foo", 5000) }).Actions.Single();
+
+            Assert.AreEqual("https://example.com/jackett/api/v2.0/indexers/foo/results/torznab/", action.BaseUrl);
+        }
+
+        [Test]
+        public void SkipsIndexerWithoutCategoriesForTheApp()
+        {
+            Assert.IsEmpty(Build(App(), new[] { Local("foo", 2000, 100044) }).Actions);
+            Assert.IsEmpty(Build(App(AppSyncAppType.Lidarr), new[] { Local("foo", 3020, 3030) }).Actions);
+        }
+
+        [Test]
+        public void SkipsIndexerNotConfigured()
+        {
+            var local = Local("foo", 5000);
+            local.IsConfigured = false;
+
+            Assert.IsEmpty(Build(App(), new[] { local }).Actions);
+        }
+
+        [Test]
+        public void SetsAnimeCategoriesOnlyInSonarr()
+        {
+            var withAnime = new[] { Local("foo", 5000, 5070) };
+            var withoutAnime = new[] { Local("foo", 5000) };
+            var movies = new[] { Local("foo", 2000) };
+
+            Assert.AreEqual(new[] { 5070 }, Build(App(), withAnime).Actions.Single().AnimeCategories);
+            Assert.IsEmpty(Build(App(), withoutAnime).Actions.Single().AnimeCategories);
+            Assert.IsNull(Build(App(AppSyncAppType.Radarr), movies).Actions.Single().AnimeCategories);
+        }
+
+        [TestCase("My foo", JackettUrl)]
+        // same name as ours, but it belongs to other Jackett instances
+        [TestCase("foo name (Jackett)", "http://other:9117")]
+        [TestCase("foo name (Jackett)", "http://jackett:91170")]
+        [TestCase("foo name (Jackett)", "http://jackett:9117/second")]
+        public void NeverTouchesIndexerCreatedByUser(string name, string url)
+        {
+            var remote = Remote(7, "FOO", 5030);
+            remote.Name = name;
+            remote.BaseUrl = $"{url}/API/v2.0/indexers/FOO/results/torznab/";
+
+            // configured
+            var action = Build(App(), new[] { Local("foo", 5000) }, remote).Actions.Single();
+            Assert.AreEqual(AppSyncActionType.AlreadyExists, action.Type);
+            Assert.AreEqual(7, action.RemoteId);
+
+            // excluded
+            var app = App();
+            app.ExcludedIndexers.Add("foo");
+            Assert.IsEmpty(Build(app, new[] { Local("foo", 5000) }, remote).Actions);
+
+            // removed from Jackett
+            Assert.IsEmpty(Build(App(), new[] { Local("bar", 2000) }, remote).Actions);
+        }
+
+        [TestCase("all")]
+        [TestCase("type:public")]
+        [TestCase("tag%3Afoo")]
+        public void NeverAdoptsAggregateIndexers(string id) =>
+            Assert.IsEmpty(Build(App(), new[] { Local("foo", 2000) }, Remote(7, id, 5000)).Actions);
+
+        [Test]
+        public void IgnoresIndexersThatAreNotFromJackett()
+        {
+            var remote = Remote(7, "foo", 5000);
+            remote.BaseUrl = null;
+            var other = Remote(8, "foo", 5000);
+            other.BaseUrl = "https://api.example.com/";
+
+            var action = Build(App(), new[] { Local("foo", 5000) }, remote, other).Actions.Single();
+
+            Assert.AreEqual(AppSyncActionType.Create, action.Type);
+        }
+
+        [Test]
+        public void AdoptsIndexerCreatedByScript()
+        {
+            var action = Build(App(), new[] { Local("foo", 5000) }, Remote(7, "foo", 5000)).Actions.Single();
+
+            // updated even if it looks the same, because its API key is unknown
+            AssertAction(action, AppSyncActionType.Update, "foo", 7);
+        }
+
+        [Test]
+        public void DeletesAdoptedIndexerRemovedFromJackett()
+        {
+            var action = Build(App(), new[] { Local("bar", 2000) }, Remote(7, "foo", 5000)).Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Delete, "foo", 7);
+        }
+
+        [Test]
+        public void SecondSyncDoesNothing()
+        {
+            var plan = Build(App(Owned("foo", 7)), new[] { Local("foo", 5070, 5000) }, Remote(7, "foo", 5000, 5070));
+
+            Assert.IsEmpty(plan.Actions);
+            Assert.IsEmpty(plan.StaleRecords);
+        }
+
+        [Test]
+        public void UpdatesWhenJackettUrlChanges()
+        {
+            var app = App(Owned("foo", 7));
+            app.JackettUrl = "http://new:9117";
+
+            var action = Build(app, new[] { Local("foo", 5000) }, Remote(7, "foo", 5000)).Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Update, "foo", 7);
+            Assert.AreEqual("http://new:9117/api/v2.0/indexers/foo/results/torznab/", action.BaseUrl);
+        }
+
+        [Test]
+        public void UpdatesWhenCategoriesChange()
+        {
+            var action = Build(App(Owned("foo", 7)), new[] { Local("foo", 5000, 5040) }, Remote(7, "foo", 5000))
+                         .Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Update, "foo", 7);
+            Assert.AreEqual(new[] { 5000, 5040 }, action.Categories);
+        }
+
+        [Test]
+        public void UpdatesWhenAnimeCategoriesChange()
+        {
+            var remote = Remote(7, "foo", 5000, 5070);
+            remote.AnimeCategories = null;
+
+            var action = Build(App(Owned("foo", 7)), new[] { Local("foo", 5000, 5070) }, remote).Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Update, "foo", 7);
+        }
+
+        [Test]
+        public void UpdatesWhenApiKeyChanges()
+        {
+            var record = Owned("foo", 7);
+            record.ApiKeyHash = "old";
+
+            var action = Build(App(record), new[] { Local("foo", 5000) }, Remote(7, "foo", 5000)).Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Update, "foo", 7);
+        }
+
+        [Test]
+        public void KeepsNameChosenByUserInOwnedIndexer()
+        {
+            var remote = Remote(7, "foo", 5030);
+            remote.Name = "Renamed";
+
+            var action = Build(App(Owned("foo", 7)), new[] { Local("foo", 5000) }, remote).Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Update, "foo", 7);
+            Assert.AreEqual("Renamed", action.Name);
+        }
+
+        [Test]
+        public void RecognizesRenamedIndexer()
+        {
+            var local = Local("new", 5000);
+            local.Replaces = new[] { "old" };
+
+            var owned = Build(App(Owned("old", 7)), new[] { local }, Remote(7, "old", 5000));
+            AssertAction(owned.Actions.Single(), AppSyncActionType.Update, "new", 7);
+            Assert.IsEmpty(owned.StaleRecords);
+
+            var manual = Remote(8, "old", 5000);
+            manual.Name = "Mine";
+            AssertAction(Build(App(), new[] { local }, manual).Actions.Single(), AppSyncActionType.AlreadyExists, "new", 8);
+
+            var app = App();
+            app.ExcludedIndexers.Add("old");
+            Assert.IsEmpty(Build(app, new[] { local }).Actions);
+        }
+
+        [Test]
+        public void DoesNotResolveOldIdThatIsStillInUse()
+        {
+            var local = Local("new", 5000);
+            local.Replaces = new[] { "old" };
+
+            var plan = Build(App(Owned("old", 7), Owned("new", 8)), new[] { local, Local("old", 5000) },
+                             Remote(7, "old", 5000), Remote(8, "new", 5000));
+
+            Assert.IsEmpty(plan.Actions);
+        }
+
+        [Test]
+        public void DeletesOwnedIndexerNoLongerConfigured()
+        {
+            var local = Local("foo", 5000);
+            local.IsConfigured = false;
+
+            var action = Build(App(Owned("foo", 7)), new[] { local }, Remote(7, "foo", 5000)).Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Delete, "foo", 7);
+        }
+
+        [Test]
+        public void DeletesOwnedIndexerWhenExcluded()
+        {
+            var app = App(Owned("foo", 7));
+            app.ExcludedIndexers.Add("FOO");
+
+            var action = Build(app, new[] { Local("foo", 5000) }, Remote(7, "foo", 5000)).Actions.Single();
+
+            AssertAction(action, AppSyncActionType.Delete, "foo", 7);
+        }
+
+        [Test]
+        public void KeepsOwnedIndexerThatLosesItsCategories() =>
+            Assert.IsEmpty(Build(App(Owned("foo", 7)), new[] { Local("foo", 2000) }, Remote(7, "foo", 5000)).Actions);
+
+        [Test]
+        public void RecreatesOwnedIndexerDeletedInTheApp()
+        {
+            var record = Owned("foo", 7);
+
+            var plan = Build(App(record), new[] { Local("foo", 5000) });
+
+            Assert.AreEqual(AppSyncActionType.Create, plan.Actions.Single().Type);
+            Assert.AreSame(record, plan.StaleRecords.Single());
+        }
+
+        [Test]
+        public void ForgetsOwnedIndexerThatPointsToSomethingElse()
+        {
+            var record = Owned("foo", 7);
+            var remote = Remote(7, "bar", 5000);
+            remote.Name = "Edited by the user";
+
+            var plan = Build(App(record), new[] { Local("other", 2000) }, remote);
+
+            Assert.IsEmpty(plan.Actions);
+            Assert.AreSame(record, plan.StaleRecords.Single());
+        }
+
+        [Test]
+        public void ManagesRecordedIndexerWhenThereAreDuplicates()
+        {
+            var manual = Remote(1, "foo", 5000);
+            manual.Name = "Mine";
+            var remotes = new[] { manual, Remote(2, "foo", 5000), Remote(7, "foo", 5000) };
+
+            Assert.IsEmpty(Build(App(Owned("foo", 7)), new[] { Local("foo", 5000) }, remotes).Actions);
+        }
+
+        [Test]
+        public void DoesNothingWhenNoIndexersAreLoaded()
+        {
+            var plan = Build(App(Owned("foo", 7)), Array.Empty<AppSyncLocalIndexer>(), Remote(7, "foo", 5000));
+
+            Assert.IsEmpty(plan.Actions);
+            Assert.IsEmpty(plan.StaleRecords);
+        }
+
+        [Test]
+        public void ConfigSurvivesSerialization()
+        {
+            var config = new AppSyncConfig { Apps = { App(Owned("foo", 7)) } };
+            config.Apps[0].ExcludedIndexers.Add("bar");
+
+            var json = JsonConvert.SerializeObject(config);
+            var app = JsonConvert.DeserializeObject<AppSyncConfig>(json).Apps.Single();
+
+            StringAssert.Contains("\"Sonarr\"", json);
+            Assert.AreEqual(AppSyncAppType.Sonarr, app.Type);
+            Assert.AreEqual(new[] { "bar" }, app.ExcludedIndexers);
+            Assert.AreEqual(7, app.OwnedIndexers.Single().RemoteId);
+        }
+
+        private static void AssertAction(AppSyncAction action, AppSyncActionType type, string indexerId, int remoteId)
+        {
+            Assert.AreEqual(type, action.Type);
+            Assert.AreEqual(indexerId, action.IndexerId);
+            Assert.AreEqual(remoteId, action.RemoteId);
+        }
+
+        private static AppSyncPlan Build(AppSyncApp app, IReadOnlyCollection<AppSyncLocalIndexer> loaded,
+                                         params AppSyncRemoteIndexer[] remotes) =>
+            AppSyncPlanner.BuildPlan(app, loaded, remotes, KeyHash);
+
+        private static AppSyncApp App(params AppSyncOwnedIndexer[] owned) => App(AppSyncAppType.Sonarr, owned);
+
+        private static AppSyncApp App(AppSyncAppType type, params AppSyncOwnedIndexer[] owned) =>
+            new AppSyncApp
+            {
+                Type = type,
+                JackettUrl = JackettUrl,
+                OwnedIndexers = owned.ToList()
+            };
+
+        private static AppSyncOwnedIndexer Owned(string indexerId, int remoteId) =>
+            new AppSyncOwnedIndexer
+            {
+                IndexerId = indexerId,
+                RemoteId = remoteId,
+                ApiKeyHash = KeyHash
+            };
+
+        private static AppSyncLocalIndexer Local(string id, params int[] categories) =>
+            new AppSyncLocalIndexer
+            {
+                Id = id,
+                Name = id + " name",
+                IsConfigured = true,
+                Categories = categories
+            };
+
+        // By default it looks like the ones created by Jackett or by the external script
+        private static AppSyncRemoteIndexer Remote(int remoteId, string indexerId, params int[] categories) =>
+            new AppSyncRemoteIndexer
+            {
+                Id = remoteId,
+                Name = indexerId + " name (Jackett)",
+                BaseUrl = $"{JackettUrl}/api/v2.0/indexers/{indexerId}/results/torznab/",
+                Categories = categories,
+                AnimeCategories = categories.Where(c => c == 5070).ToList()
+            };
+    }
+}
