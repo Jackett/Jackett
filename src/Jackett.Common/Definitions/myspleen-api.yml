@@ -48,23 +48,15 @@ settings:
     type: info
     label: API limits
     default: "Per key: 30 searches per hour and 300 per day; 10 downloads per hour and 25 per day. RSS feed checks also count as searches. Each search returns at most 50 results and only the newest 100 matches are available. Limits apply across apps; limit errors may appear as empty results."
-  - name: info_peers
-    type: info
-    label: Peer counts
-    default: "This definition may show zero leechers because the API reports total peers rather than a separate leecher count."
 
 login:
+  # Returns "401 Unauthorized, check your credentials" if the API key is invalid.
   path: api.php
   method: get
   inputs:
     apikey: "{{ .Config.apikey }}"
     t: search
     limit: 1
-  error:
-    - selector: error
-      message:
-        selector: error[description]
-        attribute: description
 
 search:
   paths:
@@ -89,6 +81,7 @@ search:
       selector: "[name=category]"
       attribute: value
     _category_specific:
+      # Other Torznab attributes can precede the category attributes.
       selector: "[name=category] ~ [name=category]"
       attribute: value
       optional: true
@@ -98,27 +91,13 @@ search:
       selector: title
     details:
       selector: comments
-      optional: true
     download:
       selector: enclosure
       attribute: url
     date:
       selector: pubDate
-    _size_attr:
-      selector: "[name=size]"
-      attribute: value
-      optional: true
-    _size_element:
-      selector: size
-      optional: true
-    _size_enclosure:
-      selector: enclosure
-      attribute: length
-      optional: true
-    _size_fallback:
-      text: "{{ if .Result._size_element }}{{ .Result._size_element }}{{ else }}{{ .Result._size_enclosure }}{{ end }}"
     size:
-      text: "{{ if .Result._size_attr }}{{ .Result._size_attr }}{{ else }}{{ .Result._size_fallback }}{{ end }}"
+      selector: size
     files:
       selector: "[name=files]"
       attribute: value
@@ -131,8 +110,10 @@ search:
       selector: "[name=seeders]"
       attribute: value
       optional: true
-    # The API reports total peers but no separate leecher count. Cardigann
-    # cannot use the total peers field to calculate leechers.
+      default: 0
+    leechers:
+      selector: "[name=peers]"
+      attribute: value
     grabs:
       selector: "[name=grabs]"
       attribute: value
@@ -141,6 +122,7 @@ search:
       selector: "[name=downloadvolumefactor]"
       attribute: value
       optional: true
+      default: 1
     uploadvolumefactor:
       selector: "[name=uploadvolumefactor]"
       attribute: value
