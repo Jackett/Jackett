@@ -94,12 +94,13 @@ namespace Jackett.Common.Services.AppSync
             if (categories.Count == 0)
                 return null;
 
+            var name = GetName(indexer.Name, app.NameSuffix);
             var action = new AppSyncAction
             {
                 Type = AppSyncActionType.Create,
                 IndexerId = indexer.Id,
-                Name = GetName(indexer.Name, app.NameSuffix),
-                OwnedName = GetName(indexer.Name, app.NameSuffix),
+                Name = name,
+                OwnedName = name,
                 BaseUrl = $"{GetIndexersUrl(app)}{indexer.Id}/results/torznab/",
                 Categories = categories,
                 AnimeCategories = app.Type == AppSyncAppType.Sonarr
@@ -129,8 +130,8 @@ namespace Jackett.Common.Services.AppSync
 
             // follow the changes of the suffix, but respect the names chosen by the user
             var lastName = owned.Record?.Name ?? GetName(indexer.Name, null);
-            if (owned.Remote.Name == lastName && lastName != action.Name)
-                action.NewName = action.Name;
+            if (owned.Remote.Name == lastName && lastName != name)
+                action.NewName = name;
 
             if (action.NewName == null && !NeedsUpdate(owned, action, apiKeyHash))
                 return null;

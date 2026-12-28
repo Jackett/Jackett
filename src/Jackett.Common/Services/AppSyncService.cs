@@ -160,8 +160,7 @@ namespace Jackett.Common.Services
                 {
                     try
                     {
-                        await _arrClient.DeleteIndexerAsync(connection, action, _shutdown.Token).ConfigureAwait(false);
-                        UpdateApp(app, current => current.OwnedIndexers.RemoveAll(r => r.RemoteId == action.RemoteId));
+                        await DeleteIndexerAsync(app, connection, action, _shutdown.Token).ConfigureAwait(false);
                         _logger.Info($"App sync: {app.Name}: {action.Type} {action.Name}");
                     }
                     catch (ArrException e)
@@ -215,33 +214,26 @@ namespace Jackett.Common.Services
                 Url = NormalizeUrl(request.Url),
                 ApiKey = apiKey
             };
-            try
-            {
-                await _arrClient.TestConnectionAsync(connection, _shutdown.Token).ConfigureAwait(false);
-            }
-            catch (ArrException e)
-            {
-                throw new ArrException(Cleanse(e.Message, apiKey));
-            }
+            await CleanseErrorsAsync(connection, () => _arrClient.TestConnectionAsync(connection, _shutdown.Token))
+                .ConfigureAwait(false);
         }
 
         public async Task<AppSyncRunResult> PreviewAsync(string id)
         {
             var app = GetSnapshot(id);
             var connection = GetConnection(app);
-            try
+            var apiKeyHash = HashApiKey(_serverConfig.APIKey);
+            AppSyncPlan plan = null;
+            await CleanseErrorsAsync(
+                connection,
+                async () => plan = await BuildPlanAsync(app, connection, apiKeyHash, _shutdown.Token).ConfigureAwait(false))
+                .ConfigureAwait(false);
+
+            return new AppSyncRunResult
             {
-                var plan = await BuildPlanAsync(app, connection, HashApiKey(_serverConfig.APIKey), _shutdown.Token).ConfigureAwait(false);
-                return new AppSyncRunResult
-                {
-                    Date = DateTime.UtcNow,
-                    Indexers = plan.Actions.Select(action => ToResult(action)).ToList()
-                };
-            }
-            catch (ArrException e)
-            {
-                throw new ArrException(Cleanse(e.Message, connection.ApiKey));
-            }
+                Date = DateTime.UtcNow,
+                Indexers = plan.Actions.Select(ToResult).ToList()
+            };
         }
 
         public Task SyncAsync(string id)
@@ -482,8 +474,7 @@ namespace Jackett.Common.Services
                             SetOwnedIndexer(app, action.RemoteId.Value, action, apiKeyHash);
                             break;
                         case AppSyncActionType.Delete:
-                            await _arrClient.DeleteIndexerAsync(connection, action, cancellationToken).ConfigureAwait(false);
-                            UpdateApp(app, current => current.OwnedIndexers.RemoveAll(r => r.RemoteId == action.RemoteId));
+                            await DeleteIndexerAsync(app, connection, action, cancellationToken).ConfigureAwait(false);
                             break;
                         default:
                             continue;
@@ -521,6 +512,13 @@ namespace Jackett.Common.Services
 
             var remoteIndexers = await _arrClient.GetIndexersAsync(connection, cancellationToken).ConfigureAwait(false);
             return AppSyncPlanner.BuildPlan(app, loadedIndexers, remoteIndexers, apiKeyHash);
+        }
+
+        private async Task DeleteIndexerAsync(AppSyncApp app, ArrConnection connection, AppSyncAction action,
+                                              CancellationToken cancellationToken)
+        {
+            await _arrClient.DeleteIndexerAsync(connection, action, cancellationToken).ConfigureAwait(false);
+            UpdateApp(app, current => current.OwnedIndexers.RemoveAll(r => r.RemoteId == action.RemoteId));
         }
 
         // Saved after each change, so nothing is lost if Jackett is stopped in the middle of a sync
@@ -642,6 +640,18 @@ namespace Jackett.Common.Services
         }
 
         private static string NormalizeUrl(string url) => url.Trim().TrimEnd('/');
+
+        private async Task CleanseErrorsAsync(ArrConnection connection, Func<Task> request)
+        {
+            try
+            {
+                await request().ConfigureAwait(false);
+            }
+            catch (ArrException e)
+            {
+                throw new ArrException(Cleanse(e.Message, connection.ApiKey));
+            }
+        }
 
         // The apps may include in their errors the URL they requested, which contains the Jackett API key
         private string Cleanse(string message, string appApiKey)
