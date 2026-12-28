@@ -75,7 +75,7 @@ login:
     cookie: "{{ .Config.cookie }}"
   test:
     path: index.php
-    selector: a[onclick^="confirmLogout()"]
+    selector: a[href^="logout.php?k="]
 
 search:
   paths:
