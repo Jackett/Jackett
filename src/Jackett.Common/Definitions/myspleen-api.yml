@@ -64,8 +64,6 @@ search:
       response:
         type: xml
 
-  # The API advertises keyword search. Jackett combines the title, season,
-  # and episode into .Keywords for TV searches before sending the request.
   inputs:
     apikey: "{{ .Config.apikey }}"
     t: search
@@ -77,16 +75,15 @@ search:
     selector: rss > channel > item
 
   fields:
-    _category_parent:
+    category_parent:
       selector: "[name=category]"
       attribute: value
-    _category_specific:
-      # Other Torznab attributes can precede the category attributes.
+    category_sub:
       selector: "[name=category] ~ [name=category]"
       attribute: value
       optional: true
     category:
-      text: "{{ if .Result._category_specific }}{{ .Result._category_specific }}{{ else }}{{ .Result._category_parent }}{{ end }}"
+      text: "{{ if .Result.category_sub }}{{ .Result.category_sub }}{{ else }}{{ .Result.category_parent }}{{ end }}"
     title:
       selector: title
     details:
@@ -127,7 +124,7 @@ search:
       selector: "[name=uploadvolumefactor]"
       attribute: value
       optional: true
-      default: "1"
+      default: 1
     minimumratio:
       selector: "[name=minimumratio]"
       attribute: value
