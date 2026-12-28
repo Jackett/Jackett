@@ -1470,7 +1470,8 @@ var appResultTexts = {
     Create: { label: "success", done: "Added", preview: "Will be added" },
     Update: { label: "info", done: "Updated", preview: "Will be updated" },
     Delete: { label: "warning", done: "Deleted", preview: "Will be deleted" },
-    AlreadyExists: { label: "default", done: "Already existed, not changed", preview: "Already exists, will not be changed" }
+    AlreadyExists: { label: "default", done: "Already existed, not changed", preview: "Already exists, will not be changed" },
+    Excluded: { label: "default", done: "Excluded", preview: "Excluded" }
 };
 
 // Changes in the indexers or in the apps start a sync a few seconds later, so keep looking until it is over

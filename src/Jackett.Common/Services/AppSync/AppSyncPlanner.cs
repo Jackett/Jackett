@@ -67,6 +67,17 @@ namespace Jackett.Common.Services.AppSync
                            RemoteBaseUrl = match.Remote.BaseUrl
                        }));
 
+            // the ones that are going to be deleted are already in the plan
+            plan.Actions.AddRange(
+                loadedIndexers.Where(i => i.IsConfigured && excludedIds.Contains(i.Id) && !remotes[i.Id].Any(m => m.IsOwned))
+                              .OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase)
+                              .Select(i => new AppSyncAction
+                              {
+                                  Type = AppSyncActionType.Excluded,
+                                  IndexerId = i.Id,
+                                  Name = i.Name
+                              }));
+
             return plan;
         }
 

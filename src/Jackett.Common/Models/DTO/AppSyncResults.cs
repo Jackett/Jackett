@@ -13,7 +13,10 @@ namespace Jackett.Common.Models.DTO
         Delete,
 
         // Created by the user. Only reported, never changed
-        AlreadyExists
+        AlreadyExists,
+
+        // Configured in Jackett, but excluded from the app by the user. Only reported
+        Excluded
     }
 
     public class AppSyncIndexerResult

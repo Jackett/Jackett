@@ -101,7 +101,7 @@ namespace Jackett.Test.Common.Services.AppSync
             // excluded
             var app = App();
             app.ExcludedIndexers.Add("foo");
-            Assert.IsEmpty(Build(app, new[] { Local("foo", 5000) }, remote).Actions);
+            Assert.AreEqual(AppSyncActionType.Excluded, Build(app, new[] { Local("foo", 5000) }, remote).Actions.Single().Type);
 
             // removed from Jackett
             Assert.IsEmpty(Build(App(), new[] { Local("bar", 2000) }, remote).Actions);
@@ -265,7 +265,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             var app = App();
             app.ExcludedIndexers.Add("old");
-            Assert.IsEmpty(Build(app, new[] { local }).Actions);
+            Assert.AreEqual(AppSyncActionType.Excluded, Build(app, new[] { local }).Actions.Single().Type);
         }
 
         [Test]
@@ -312,6 +312,22 @@ namespace Jackett.Test.Common.Services.AppSync
 
             AssertAction(action, AppSyncActionType.Delete, "foo", 7);
             Assert.AreEqual("http://jackett:9117/api/v2.0/indexers/foo/results/torznab/", action.RemoteBaseUrl);
+        }
+
+        [Test]
+        public void ReportsExcludedIndexersOnlyIfTheyAreConfigured()
+        {
+            var app = App();
+            app.ExcludedIndexers.AddRange(new[] { "foo", "bar", "missing" });
+            var unconfigured = Local("bar", 5000);
+            unconfigured.IsConfigured = false;
+
+            var actions = Build(app, new[] { Local("foo", 5000), unconfigured, Local("wanted", 5000) }).Actions;
+
+            Assert.AreEqual(new[] { AppSyncActionType.Create, AppSyncActionType.Excluded }, actions.Select(a => a.Type));
+            Assert.AreEqual("foo", actions[1].IndexerId);
+            Assert.AreEqual("foo name", actions[1].Name);
+            Assert.IsNull(actions[1].RemoteId);
         }
 
         [Test]
