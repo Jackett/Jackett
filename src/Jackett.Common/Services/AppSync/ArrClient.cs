@@ -235,7 +235,6 @@ namespace Jackett.Common.Services.AppSync
             return string.IsNullOrWhiteSpace(details) ? $"{connection.Type} returned HTTP {code}" : details;
         }
 
-        // Returns null if it is not valid JSON
         private static JToken ParseJson(string content)
         {
             try

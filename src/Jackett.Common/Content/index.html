@@ -897,6 +897,20 @@
                                 <p class="help-block">Added to the indexer names in the app, for example "1337x (Jackett)".</p>
                             </div>
                             <div class="form-group">
+                                <label for="app-categories">Sync categories</label>
+                                <div class="app-categories">
+                                    <select id="app-categories" multiple="multiple"></select>
+                                </div>
+                                <p class="help-block">Each indexer gets the ones it supports. If you change them in the app, the next sync restores the ones selected here.</p>
+                            </div>
+                            <div id="app-anime-categories-group" class="form-group">
+                                <label for="app-anime-categories">Sync anime categories</label>
+                                <div class="app-categories">
+                                    <select id="app-anime-categories" multiple="multiple"></select>
+                                </div>
+                                <p class="help-block">Used by Sonarr for the series of type Anime.</p>
+                            </div>
+                            <div class="form-group">
                                 <label for="app-excluded">Excluded indexers</label>
                                 <div>
                                     <select id="app-excluded" multiple="multiple">

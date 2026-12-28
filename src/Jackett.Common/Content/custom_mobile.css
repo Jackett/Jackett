@@ -394,6 +394,21 @@ input#searchquery {
     display: none;
 }
 
+.app-categories .multiselect {
+    white-space: normal;
+    text-align: left;
+}
+
+.app-categories .label {
+    display: inline-block;
+    margin: 2px 0;
+    font-size: 85%;
+}
+
+.app-categories .app-subcategory > a > label {
+    padding-left: 60px;
+}
+
 .app-setup-message {
     margin-bottom: 0;
     overflow-wrap: anywhere;

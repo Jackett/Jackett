@@ -144,8 +144,46 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             Assert.Throws<KeyNotFoundException>(() => _service.UpdateApp("x", Request()));
             Assert.Throws<KeyNotFoundException>(() => _service.DeleteApp("x"));
-            Assert.Throws<KeyNotFoundException>(() => _service.SyncAsync("x"));
+            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.SyncAsync("x"));
             Assert.ThrowsAsync<KeyNotFoundException>(() => _service.PreviewAsync("x"));
+        }
+
+        [Test]
+        public async Task SavesTheCategoriesAsync()
+        {
+            var request = Request();
+            request.SyncCategories = new List<int> { 8000, 5000, 5000 };
+            request.SyncAnimeCategories = new List<int> { 5070 };
+            var id = (await _service.AddAppAsync(request)).Id;
+
+            Assert.AreEqual(new[] { 5000, 8000 }, SavedApp().SyncCategories);
+            Assert.AreEqual(new[] { 5070 }, _service.GetApps().Single().SyncAnimeCategories);
+
+            request.SyncCategories = null;
+            request.SyncAnimeCategories = new List<int>();
+            _service.UpdateApp(id, request);
+
+            Assert.IsNull(SavedApp().SyncCategories);
+            Assert.IsEmpty(SavedApp().SyncAnimeCategories);
+        }
+
+        [TestCase(AppSyncAppType.Sonarr, 2040, true)]
+        [TestCase(AppSyncAppType.Sonarr, 3000, false)]
+        [TestCase(AppSyncAppType.Radarr, 5040, true)]
+        [TestCase(AppSyncAppType.Radarr, 7000, false)]
+        [TestCase(AppSyncAppType.Lidarr, 8010, true)]
+        [TestCase(AppSyncAppType.Lidarr, 5000, false)]
+        [TestCase(AppSyncAppType.Lidarr, null, false)]
+        public void AcceptsOnlyTheCategoriesAvailableInTheApp(AppSyncAppType type, int? category, bool isValid)
+        {
+            var request = Request();
+            request.Type = type;
+            request.SyncCategories = category == null ? new List<int>() : new List<int> { category.Value };
+
+            if (isValid)
+                Assert.DoesNotThrowAsync(() => _service.AddAppAsync(request));
+            else
+                Assert.ThrowsAsync<ArgumentException>(() => _service.AddAppAsync(request));
         }
 
         [Test]
@@ -354,7 +392,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             await _service.SyncAllAsync();
 
-            Assert.Throws<ArgumentException>(() => _service.SyncAsync(id));
+            Assert.ThrowsAsync<ArgumentException>(() => _service.SyncAsync(id));
             Assert.AreEqual(0, _arr.Reads);
         }
 
@@ -498,15 +536,13 @@ namespace Jackett.Test.Common.Services.AppSync
             var first = _service.SyncAsync(id);
             await started.Task;
             var others = Enumerable.Range(0, 5).Select(_ => _service.SyncAsync(id)).ToArray();
-            Assert.AreEqual(1, others.Distinct().Count());
-            Assert.AreNotSame(first, others[0]);
             Assert.IsTrue(_service.GetApps().Single().IsSyncing);
             Assert.AreEqual(1, _arr.Reads);
 
             release.SetResult(true);
+            await first;
             await Task.WhenAll(others);
 
-            Assert.IsTrue(first.IsCompleted);
             Assert.AreEqual(2, _arr.Reads);
             Assert.IsFalse(overlapped);
             Assert.IsFalse(_service.GetApps().Single().IsSyncing);
@@ -683,7 +719,6 @@ namespace Jackett.Test.Common.Services.AppSync
                 Enabled = true
             };
 
-        // Behaves like an app that keeps its indexers in memory
         private class FakeArrClient : IArrClient
         {
             public List<AppSyncRemoteIndexer> Remotes { get; } = new List<AppSyncRemoteIndexer>();
@@ -813,7 +848,6 @@ namespace Jackett.Test.Common.Services.AppSync
             public void InitMetaIndexers() => throw new NotImplementedException();
         }
 
-        // Keeps in memory what would be written to disk
         private class FakeConfigurationService : IConfigurationService
         {
             private readonly SerializeService _serializer = new SerializeService();

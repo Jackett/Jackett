@@ -1538,6 +1538,7 @@ function displayApps() {
 
     onClick(".app-button-sync", function (app) {
         api.syncApp(app.Id, watchApps).fail(notifyAppError);
+        watchApps();
     });
     onClick(".app-button-enable", enableApp);
     onClick(".app-button-preview", previewApp);
@@ -1568,6 +1569,8 @@ function enableApp(app) {
         JackettUrl: app.JackettUrl,
         NameSuffix: app.NameSuffix,
         ExcludedIndexers: app.ExcludedIndexers,
+        SyncCategories: app.SyncCategories,
+        SyncAnimeCategories: app.SyncAnimeCategories,
         Enabled: true
     }, function () {
         doNotify("App enabled. The sync starts in a few seconds.", "success", "glyphicon glyphicon-ok");
@@ -1669,6 +1672,47 @@ function displayAppSetup(app) {
         return dialog.find(id).val().trim();
     }
 
+    var appCategories = null;
+
+    // null to use the default ones
+    function getCategories(id, field) {
+        if (!appCategories)
+            return app[field];
+        var defaults = appCategories[dialog.find("#app-type").val()][field];
+        var selected = (dialog.find(id).val() || []).map(Number);
+        var isDefault = !defaults || (selected.length == defaults.length && selected.every(c => defaults.includes(c)));
+        return isDefault ? null : selected;
+    }
+
+    function displayCategories(selected) {
+        if (!appCategories)
+            return;
+        var type = dialog.find("#app-type").val();
+        var categories = appCategories[type];
+        fillCategories(dialog.find("#app-categories"), categories, selected.SyncCategories || categories.SyncCategories);
+        fillCategories(dialog.find("#app-anime-categories"), categories,
+            selected.SyncAnimeCategories || categories.SyncAnimeCategories || []);
+        dialog.find("#app-anime-categories-group").toggle(categories.SyncAnimeCategories !== null);
+    }
+
+    function fillCategories(select, categories, selectedIds) {
+        function addOption(category, parent) {
+            var name = parent ? category.Name.replace(parent.Name + "/", "") : category.Name;
+            $("<option>", { value: category.ID, text: name + " (" + category.ID + ")" })
+                .data("name", category.Name)
+                .toggleClass("app-subcategory", !!parent)
+                .prop("selected", selectedIds.includes(category.ID))
+                .appendTo(select);
+        }
+
+        select.empty();
+        categories.AvailableCategories.forEach(function (category) {
+            addOption(category);
+            category.SubCategories.forEach(subcategory => addOption(subcategory, category));
+        });
+        select.multiselect("rebuild");
+    }
+
     function getRequest() {
         return {
             Name: getValue("#app-name"),
@@ -1678,6 +1722,8 @@ function displayAppSetup(app) {
             JackettUrl: getValue("#app-jackett-url"),
             NameSuffix: getValue("#app-name-suffix"),
             ExcludedIndexers: (dialog.find("#app-excluded").val() || []).concat(hiddenExcludedIds),
+            SyncCategories: getCategories("#app-categories", "SyncCategories"),
+            SyncAnimeCategories: getCategories("#app-anime-categories", "SyncAnimeCategories"),
             Enabled: dialog.find("#app-enabled").is(":checked")
         };
     }
@@ -1704,7 +1750,12 @@ function displayAppSetup(app) {
         dialog.find("#app-url").attr("placeholder", type.url);
         if (appTypes.some(t => t.name == getValue("#app-name")))
             dialog.find("#app-name").val(type.name);
+        displayCategories({});
     });
+    api.getAppCategories(function (data) {
+        appCategories = data;
+        displayCategories(app);
+    }).fail(notifyAppError);
     // not triggered as a change, because it must not rename the app
     dialog.find("#app-url").attr("placeholder", appTypes.find(t => t.name == app.Type).url);
 
@@ -1749,6 +1800,16 @@ function displayAppSetup(app) {
 
     $("#modals").html(dialog);
     dialog.find("#app-jackett-url").trigger("input");
+    dialog.find("#app-categories, #app-anime-categories").multiselect({
+        maxHeight: 300,
+        buttonWidth: "100%",
+        enableHTML: true,
+        optionClass: element => $(element).attr("class") || "",
+        buttonTitle: () => "",
+        buttonText: options => options.length == 0 ? "None" : options.get()
+            .map(option => $("<span>", { "class": "label label-primary", text: $(option).data("name") }).prop("outerHTML"))
+            .join(" ")
+    });
     dialog.find("#app-excluded").multiselect({
         maxHeight: 300,
         enableFiltering: true,
@@ -1768,6 +1829,7 @@ function bindUIButtons() {
 
     $("#jackett-sync-apps").click(function () {
         api.syncAllApps(watchApps).fail(notifyAppError);
+        watchApps();
     });
 
     $('body').on('click', '.downloadlink', function (e, b) {

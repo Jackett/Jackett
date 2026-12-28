@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Jackett.Common.Exceptions;
+using Jackett.Common.Models.Config;
 using Jackett.Common.Models.DTO;
+using Jackett.Common.Services.AppSync;
 using Jackett.Common.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -49,15 +51,17 @@ namespace Jackett.Server.Controllers
         [HttpGet]
         public List<AppSyncAppResponse> Apps() => _appSyncService.GetApps();
 
+        [HttpGet("categories")]
+        public IReadOnlyDictionary<AppSyncAppType, AppSyncCategories> Categories() => AppSyncCategories.ByApp;
+
         [HttpPost]
-        public Task<AppSyncAppResponse> AddAsync([FromBody] AppSyncAppRequest request) => _appSyncService.AddAppAsync(request);
+        public async Task<AppSyncAppResponse> AddAsync([FromBody] AppSyncAppRequest request) =>
+            await _appSyncService.AddAppAsync(request);
 
         [HttpPut("{id}")]
         public AppSyncAppResponse Update(string id, [FromBody] AppSyncAppRequest request) =>
             _appSyncService.UpdateApp(id, request);
 
-        /// <param name="id">App to delete</param>
-        /// <param name="removeIndexers">Also delete its indexers from the app. If it fails, the app is not deleted</param>
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAsync(string id, [FromQuery] bool removeIndexers = false)
         {
@@ -67,8 +71,6 @@ namespace Jackett.Server.Controllers
             return NoContent();
         }
 
-        /// <param name="request">Settings to test, saved or not</param>
-        /// <param name="id">Saved app that provides the API key when it is not in the request</param>
         [HttpPost("test")]
         public async Task<IActionResult> TestAsync([FromBody] AppSyncAppRequest request, [FromQuery] string id = null)
         {
@@ -77,20 +79,19 @@ namespace Jackett.Server.Controllers
         }
 
         [HttpPost("{id}/preview")]
-        public Task<AppSyncRunResult> PreviewAsync(string id) => _appSyncService.PreviewAsync(id);
+        public async Task<AppSyncRunResult> PreviewAsync(string id) => await _appSyncService.PreviewAsync(id);
 
-        // A sync can take minutes, so these do not wait for it. IsSyncing and LastResult tell how it goes
         [HttpPost("{id}/sync")]
-        public IActionResult Sync(string id)
+        public async Task<IActionResult> SyncAsync(string id)
         {
-            _ = _appSyncService.SyncAsync(id);
-            return Accepted();
+            await _appSyncService.SyncAsync(id);
+            return NoContent();
         }
 
         [HttpPost("sync")]
-        public IActionResult SyncAll()
+        public async Task<IActionResult> SyncAll()
         {
-            _ = _appSyncService.SyncAllAsync();
+            await _appSyncService.SyncAllAsync();
             return Accepted();
         }
     }

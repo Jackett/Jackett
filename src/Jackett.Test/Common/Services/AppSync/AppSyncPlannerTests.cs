@@ -16,17 +16,41 @@ namespace Jackett.Test.Common.Services.AppSync
         private const string JackettUrl = "http://jackett:9117";
         private const string KeyHash = "hash";
 
-        [TestCase(AppSyncAppType.Sonarr, new[] { 5000, 5070, 5999 })]
-        [TestCase(AppSyncAppType.Radarr, new[] { 2000, 2040, 2999 })]
-        [TestCase(AppSyncAppType.Lidarr, new[] { 3000, 3010, 3040, 3999 })]
+        [TestCase(AppSyncAppType.Sonarr, new[] { 5000, 5060, 8000 })]
+        [TestCase(AppSyncAppType.Radarr, new[] { 2000, 2040, 8000 })]
+        [TestCase(AppSyncAppType.Lidarr, new[] { 3000, 3010, 3040, 8000 })]
         public void GetAppCategoriesReturnsOnlyTheOnesOfTheApp(AppSyncAppType type, int[] expected)
         {
             var categories = new[]
             {
-                100044, 6000, 5999, 5070, 5000, 5000, 4000, 3999, 3040, 3030, 3020, 3010, 3000, 2999, 2040, 2000, 1000
+                100044, 8010, 8000, 6000, 5070, 5060, 5000, 5000, 4000, 3040, 3030, 3020, 3010, 3000, 2040, 2000, 1000
             };
 
-            Assert.AreEqual(expected, AppSyncPlanner.GetAppCategories(type, categories));
+            Assert.AreEqual(expected, AppSyncPlanner.GetAppCategories(App(type), categories));
+        }
+
+        [Test]
+        public void UsesTheCategoriesOfTheApp()
+        {
+            var app = App();
+            app.SyncCategories = new List<int> { 5040, 8010 };
+            app.SyncAnimeCategories = new List<int> { 5070, 8000 };
+
+            var action = Build(app, new[] { Local("foo", 5000, 5040, 5070, 8000, 8010) }).Actions.Single();
+
+            Assert.AreEqual(new[] { 5040, 8010 }, action.Categories);
+            Assert.AreEqual(new[] { 5070, 8000 }, action.AnimeCategories);
+        }
+
+        [Test]
+        public void OtherIsNotEnoughUnlessItIsTheOnlyOneWanted()
+        {
+            var locals = new[] { Local("foo", 2000, 8000) };
+            var app = App();
+            Assert.IsEmpty(Build(app, locals).Actions);
+
+            app.SyncCategories = new List<int> { 8000 };
+            Assert.AreEqual(new[] { 8000 }, Build(app, locals).Actions.Single().Categories);
         }
 
         [Test]
@@ -85,6 +109,7 @@ namespace Jackett.Test.Common.Services.AppSync
         [TestCase("My foo", JackettUrl)]
         // same name as ours, but it belongs to other Jackett instances
         [TestCase("foo name (Jackett)", "http://other:9117")]
+        [TestCase("foo name (Jackett)", JackettUrl)]
         [TestCase("foo name (Jackett)", "http://jackett:91170")]
         [TestCase("foo name (Jackett)", "http://jackett:9117/second")]
         public void NeverTouchesIndexerCreatedByUser(string name, string url)
@@ -107,12 +132,6 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.IsEmpty(Build(App(), new[] { Local("bar", 2000) }, remote).Actions);
         }
 
-        [TestCase("all")]
-        [TestCase("type:public")]
-        [TestCase("tag%3Afoo")]
-        public void NeverAdoptsAggregateIndexers(string id) =>
-            Assert.IsEmpty(Build(App(), new[] { Local("foo", 2000) }, Remote(7, id, 5000)).Actions);
-
         [Test]
         public void IgnoresIndexersThatAreNotFromJackett()
         {
@@ -124,23 +143,6 @@ namespace Jackett.Test.Common.Services.AppSync
             var action = Build(App(), new[] { Local("foo", 5000) }, remote, other).Actions.Single();
 
             Assert.AreEqual(AppSyncActionType.Create, action.Type);
-        }
-
-        [Test]
-        public void AdoptsIndexerCreatedByScript()
-        {
-            var action = Build(App(), new[] { Local("foo", 5000) }, Remote(7, "foo", 5000)).Actions.Single();
-
-            // updated even if it looks the same, because its API key is unknown
-            AssertAction(action, AppSyncActionType.Update, "foo", 7);
-        }
-
-        [Test]
-        public void DeletesAdoptedIndexerRemovedFromJackett()
-        {
-            var action = Build(App(), new[] { Local("bar", 2000) }, Remote(7, "foo", 5000)).Actions.Single();
-
-            AssertAction(action, AppSyncActionType.Delete, "foo", 7);
         }
 
         [Test]
@@ -232,21 +234,6 @@ namespace Jackett.Test.Common.Services.AppSync
             remote.Name = record.Name = "foo name [J]";
             Assert.IsEmpty(Build(app, locals, remote).Actions);
             Assert.AreEqual("foo name [J]", Build(app, locals).Actions.Single().Name);
-        }
-
-        [Test]
-        public void CustomSuffixAdoptsOnlyExactNames()
-        {
-            var app = App();
-            app.NameSuffix = "TV";
-            var locals = new[] { Local("foo", 5000) };
-            var remote = Remote(7, "foo", 5000);
-
-            remote.Name = "My favourite TV";
-            AssertAction(Build(app, locals, remote).Actions.Single(), AppSyncActionType.AlreadyExists, "foo", 7);
-
-            remote.Name = "foo name TV";
-            AssertAction(Build(app, locals, remote).Actions.Single(), AppSyncActionType.Update, "foo", 7);
         }
 
         [Test]
@@ -464,14 +451,13 @@ namespace Jackett.Test.Common.Services.AppSync
                 Categories = categories
             };
 
-        // By default it looks like the ones created by Jackett or by the external script
         private static AppSyncRemoteIndexer Remote(int remoteId, string indexerId, params int[] categories) =>
             new AppSyncRemoteIndexer
             {
                 Id = remoteId,
                 Name = indexerId + " name (Jackett)",
                 BaseUrl = $"{JackettUrl}/api/v2.0/indexers/{indexerId}/results/torznab/",
-                Categories = categories,
+                Categories = categories.Where(c => c != 5070).ToList(),
                 AnimeCategories = categories.Where(c => c == 5070).ToList()
             };
     }

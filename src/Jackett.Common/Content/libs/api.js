@@ -103,6 +103,10 @@ var api = {
 	    });
 	},
 
+	getAppCategories: function(callback) {
+	    return this.sendAppRequest('GET', "categories", null, callback);
+	},
+
 	addApp: function(app, callback) {
 	    return this.sendAppRequest('POST', undefined, app, callback);
 	},

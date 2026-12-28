@@ -2,16 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Jackett.Common.Models;
 using Jackett.Common.Models.Config;
 using Jackett.Common.Models.DTO;
 
 namespace Jackett.Common.Services.AppSync
 {
-    /// <summary>
-    /// Decides what has to change in an app to match the indexers configured in Jackett.
-    /// Pure logic: it does not access the network or the disk.
-    /// </summary>
     public static class AppSyncPlanner
     {
         public const string DefaultNameSuffix = "(Jackett)";
@@ -19,10 +14,6 @@ namespace Jackett.Common.Services.AppSync
         private static readonly Regex _TorznabUrlRegex = new Regex(
             "/indexers/([^/]+)/results/torznab", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        /// <param name="app">App to synchronize</param>
-        /// <param name="loadedIndexers">All the indexers loaded in Jackett, including the ones not configured</param>
-        /// <param name="remoteIndexers">All the indexers that exist in the app</param>
-        /// <param name="apiKeyHash">Hash of the current Jackett API key</param>
         public static AppSyncPlan BuildPlan(AppSyncApp app, IReadOnlyCollection<AppSyncLocalIndexer> loadedIndexers,
                                             IReadOnlyCollection<AppSyncRemoteIndexer> remoteIndexers, string apiKeyHash)
         {
@@ -33,9 +24,7 @@ namespace Jackett.Common.Services.AppSync
                 return plan;
 
             var currentIds = GetCurrentIds(loadedIndexers);
-            var names = loadedIndexers.GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase)
-                                      .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.OrdinalIgnoreCase);
-            var remotes = GetRemoteMatches(app, remoteIndexers, currentIds, names, plan);
+            var remotes = GetRemoteMatches(app, remoteIndexers, currentIds, plan);
 
             var excludedIds = new HashSet<string>(
                 app.ExcludedIndexers.Select(id => ResolveId(id, currentIds)), StringComparer.OrdinalIgnoreCase);
@@ -81,27 +70,27 @@ namespace Jackett.Common.Services.AppSync
             return plan;
         }
 
-        /// <summary>
-        /// Returns the categories of an indexer that are useful for an app, sorted and without duplicates.
-        /// </summary>
-        public static List<int> GetAppCategories(AppSyncAppType appType, IEnumerable<int> categories)
+        public static List<int> GetAppCategories(AppSyncApp app, IEnumerable<int> indexerCategories)
         {
-            Func<int, bool> isSupported = appType switch
-            {
-                AppSyncAppType.Sonarr => c => c >= 5000 && c < 6000,
-                AppSyncAppType.Radarr => c => c >= 2000 && c < 3000,
-                AppSyncAppType.Lidarr => c => c >= 3000 && c < 4000 &&
-                                              c != TorznabCatType.AudioVideo.ID && c != TorznabCatType.AudioAudiobook.ID,
-                _ => throw new ArgumentOutOfRangeException(nameof(appType), appType, null)
-            };
+            var wanted = app.SyncCategories ?? AppSyncCategories.ByApp[app.Type].SyncCategories;
+            var categories = indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
 
-            return categories.Where(isSupported).Distinct().OrderBy(c => c).ToList();
+            // Most indexers have Other, so alone it does not mean that the indexer is useful for the app
+            return categories.All(IsOther) && !wanted.All(IsOther) ? new List<int>() : categories;
         }
+
+        private static List<int> GetAnimeCategories(AppSyncApp app, IEnumerable<int> indexerCategories)
+        {
+            var wanted = app.SyncAnimeCategories ?? AppSyncCategories.ByApp[app.Type].SyncAnimeCategories;
+            return wanted == null ? null : indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
+        }
+
+        private static bool IsOther(int category) => category >= 8000 && category < 9000;
 
         private static AppSyncAction PlanIndexer(AppSyncApp app, AppSyncLocalIndexer indexer,
                                                  IReadOnlyCollection<RemoteMatch> matches, string apiKeyHash)
         {
-            var categories = GetAppCategories(app.Type, indexer.Categories);
+            var categories = GetAppCategories(app, indexer.Categories);
             if (categories.Count == 0)
                 return null;
 
@@ -114,19 +103,13 @@ namespace Jackett.Common.Services.AppSync
                 OwnedName = name,
                 BaseUrl = $"{GetIndexersUrl(app)}{indexer.Id}/results/torznab/",
                 Categories = categories,
-                AnimeCategories = app.Type == AppSyncAppType.Sonarr
-                    ? categories.Where(c => c == TorznabCatType.TVAnime.ID).ToList()
-                    : null
+                AnimeCategories = GetAnimeCategories(app, indexer.Categories)
             };
 
             if (matches.Count == 0)
                 return action;
 
-            // Prefer the indexer we already manage over the ones that could be adopted
-            var owned = matches.Where(m => m.IsOwned)
-                               .OrderBy(m => m.Record == null)
-                               .ThenBy(m => m.Remote.Id)
-                               .FirstOrDefault();
+            var owned = matches.Where(m => m.IsOwned).OrderBy(m => m.Remote.Id).FirstOrDefault();
             if (owned == null)
             {
                 var existing = matches.First().Remote;
@@ -140,7 +123,7 @@ namespace Jackett.Common.Services.AppSync
             }
 
             // follow the changes of the suffix, but respect the names chosen by the user
-            var lastName = owned.Record?.Name ?? GetName(indexer.Name, null);
+            var lastName = owned.Record.Name ?? GetName(indexer.Name, null);
             if (owned.Remote.Name == lastName && lastName != name)
                 action.NewName = name;
 
@@ -155,9 +138,7 @@ namespace Jackett.Common.Services.AppSync
             return action;
         }
 
-        // Adopted indexers are always updated, because the API key they have is unknown
         private static bool NeedsUpdate(RemoteMatch owned, AppSyncAction wanted, string apiKeyHash) =>
-            owned.Record == null ||
             owned.Record.ApiKeyHash != apiKeyHash ||
             owned.Remote.BaseUrl.TrimEnd('/') != wanted.BaseUrl.TrimEnd('/') ||
             !SameCategories(owned.Remote.Categories, wanted.Categories) ||
@@ -168,7 +149,7 @@ namespace Jackett.Common.Services.AppSync
 
         private static ILookup<string, RemoteMatch> GetRemoteMatches(
             AppSyncApp app, IEnumerable<AppSyncRemoteIndexer> remoteIndexers, IDictionary<string, string> currentIds,
-            IDictionary<string, string> names, AppSyncPlan plan)
+            AppSyncPlan plan)
         {
             var matches = new Dictionary<int, RemoteMatch>();
             foreach (var remote in remoteIndexers)
@@ -177,13 +158,10 @@ namespace Jackett.Common.Services.AppSync
                 if (urlMatch.Success)
                 {
                     var urlId = Uri.UnescapeDataString(urlMatch.Groups[1].Value);
-                    var indexerId = ResolveId(urlId, currentIds);
-                    names.TryGetValue(indexerId, out var name);
                     matches[remote.Id] = new RemoteMatch
                     {
                         Remote = remote,
-                        IndexerId = indexerId,
-                        IsOwned = CanBeAdopted(app, remote, urlId, name)
+                        IndexerId = ResolveId(urlId, currentIds)
                     };
                 }
             }
@@ -196,7 +174,6 @@ namespace Jackett.Common.Services.AppSync
                     (!record.NeedsConfirmation || IsConfirmed(app, record, match.Remote)))
                 {
                     match.Record = record;
-                    match.IsOwned = true;
                 }
                 else
                 {
@@ -212,15 +189,6 @@ namespace Jackett.Common.Services.AppSync
             (string.Equals(remote.BaseUrl.TrimEnd('/'), record.BaseUrl?.TrimEnd('/'), StringComparison.OrdinalIgnoreCase) ||
              remote.BaseUrl.StartsWith(GetIndexersUrl(app), StringComparison.OrdinalIgnoreCase));
 
-        // Indexers created by the external sync script are recognized by their name and by pointing to this Jackett.
-        // A custom suffix could be any word, so with it the whole name has to match.
-        // The "all" indexer and the filters (type:public, tag:foo...) are never synchronized, so the user created them
-        private static bool CanBeAdopted(AppSyncApp app, AppSyncRemoteIndexer remote, string urlId, string name) =>
-            (HasDefaultSuffix(remote) || (name != null && remote.Name == GetName(name, app.NameSuffix))) &&
-            remote.BaseUrl.StartsWith(GetIndexersUrl(app), StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(urlId, "all", StringComparison.OrdinalIgnoreCase) &&
-            !urlId.Contains(":");
-
         private static bool HasDefaultSuffix(AppSyncRemoteIndexer remote) =>
             remote.Name != null && remote.Name.EndsWith($" {DefaultNameSuffix}", StringComparison.Ordinal);
 
@@ -228,7 +196,6 @@ namespace Jackett.Common.Services.AppSync
 
         private static string GetIndexersUrl(AppSyncApp app) => $"{app.JackettUrl.TrimEnd('/')}/api/v2.0/indexers/";
 
-        // Maps every known ID, including the ones used before a rename, to the current one
         private static Dictionary<string, string> GetCurrentIds(IReadOnlyCollection<AppSyncLocalIndexer> loadedIndexers)
         {
             var currentIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -254,10 +221,8 @@ namespace Jackett.Common.Services.AppSync
         {
             public AppSyncRemoteIndexer Remote { get; set; }
             public string IndexerId { get; set; }
-            public bool IsOwned { get; set; }
-
-            // Null when it is not owned, or when it is going to be adopted
             public AppSyncOwnedIndexer Record { get; set; }
+            public bool IsOwned => Record != null;
         }
     }
 }

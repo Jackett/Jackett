@@ -12,10 +12,8 @@ namespace Jackett.Common.Models.DTO
         Update,
         Delete,
 
-        // Created by the user. Only reported, never changed
         AlreadyExists,
 
-        // Configured in Jackett, but excluded from the app by the user. Only reported
         Excluded
     }
 
@@ -25,7 +23,6 @@ namespace Jackett.Common.Models.DTO
         public string Name { get; set; }
         public AppSyncActionType Action { get; set; }
 
-        // Null if the action was successful
         public string Error { get; set; }
     }
 
@@ -33,7 +30,6 @@ namespace Jackett.Common.Models.DTO
     {
         public DateTime Date { get; set; }
 
-        // Problem that affects the whole app, for example that it is unreachable. Null if there is none
         public string Error { get; set; }
 
         public List<AppSyncIndexerResult> Indexers { get; set; } = new List<AppSyncIndexerResult>();

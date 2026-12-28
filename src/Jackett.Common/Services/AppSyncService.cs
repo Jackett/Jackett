@@ -53,10 +53,8 @@ namespace Jackett.Common.Services
         private HashSet<string> _runningSyncIds = new HashSet<string>();
         private Task _nextSync;
 
-        // Apps to sync when the request timer ends
         private readonly HashSet<string> _requestedIds = new HashSet<string>();
 
-        // App that is being synchronized. Cancelled if the user changes it
         private string _runningId;
         private CancellationTokenSource _runningCancellation;
         private AppSyncProgress _progress;
@@ -236,18 +234,15 @@ namespace Jackett.Common.Services
             };
         }
 
-        public Task SyncAsync(string id)
+        public async Task SyncAsync(string id)
         {
             if (!GetSnapshot(id).Enabled)
                 throw new ArgumentException("The app is disabled");
 
-            return QueueSync(new[] { id });
+            await QueueSyncAsync(new[] { id }).ConfigureAwait(false);
         }
 
-        public Task SyncAllAsync()
-        {
-            return QueueSync(GetEnabledIds(_ => true));
-        }
+        public async Task SyncAllAsync() => await QueueSyncAsync(GetEnabledIds(_ => true)).ConfigureAwait(false);
 
         public void RequestSync() => RequestSync(GetEnabledIds(_ => true));
 
@@ -272,7 +267,7 @@ namespace Jackett.Common.Services
             Schedule(_requestTimer, _requestDelay, Timeout.InfiniteTimeSpan);
         }
 
-        private Task SyncRequestedAsync()
+        private async Task SyncRequestedAsync()
         {
             string[] ids;
             lock (_stateLock)
@@ -281,7 +276,7 @@ namespace Jackett.Common.Services
                 _requestedIds.Clear();
             }
 
-            return QueueSync(ids);
+            await QueueSyncAsync(ids).ConfigureAwait(false);
         }
 
         private string[] GetEnabledIds(Func<AppSyncApp, bool> filter)
@@ -335,19 +330,19 @@ namespace Jackett.Common.Services
             }
         }
 
-        /// <summary>
-        /// Only one sync runs at a time. The requests received while another one is running share the next one.
-        /// </summary>
-        private Task QueueSync(IReadOnlyCollection<string> ids)
+        private async Task QueueSyncAsync(IReadOnlyCollection<string> ids)
         {
             if (ids.Count == 0)
-                return Task.CompletedTask;
+                return;
 
+            Task nextSync;
             lock (_stateLock)
             {
                 _nextSyncIds.UnionWith(ids);
-                return _nextSync ??= Task.Run(RunNextSyncAsync);
+                nextSync = _nextSync ??= Task.Run(RunNextSyncAsync);
             }
+
+            await nextSync.ConfigureAwait(false);
         }
 
         private async Task RunNextSyncAsync()
@@ -536,11 +531,6 @@ namespace Jackett.Common.Services
                 });
             });
 
-        /// <summary>
-        /// Updates and saves the app, unless it was deleted or it is now in another address.
-        /// </summary>
-        /// <param name="snapshot">Copy of the app used by the running sync</param>
-        /// <param name="update">Changes to save</param>
         private void UpdateApp(AppSyncApp snapshot, Action<AppSyncApp> update)
         {
             lock (_stateLock)
@@ -596,9 +586,16 @@ namespace Jackett.Common.Services
             app.ExcludedIndexers = (request.ExcludedIndexers ?? new List<string>())
                                    .Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim())
                                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            app.SyncCategories = NormalizeCategories(request.SyncCategories);
+            app.SyncAnimeCategories = request.Type == AppSyncAppType.Sonarr
+                ? NormalizeCategories(request.SyncAnimeCategories)
+                : null;
             if (!string.IsNullOrWhiteSpace(request.ApiKey))
                 app.ApiKey = _protectionService.Protect(request.ApiKey.Trim());
         }
+
+        private static List<int> NormalizeCategories(List<int> categories) =>
+            categories?.Distinct().OrderBy(c => c).ToList();
 
         private void Validate(AppSyncAppRequest request)
         {
@@ -606,6 +603,11 @@ namespace Jackett.Common.Services
                 throw new ArgumentException("The name is required");
             if (!Enum.IsDefined(typeof(AppSyncAppType), request.Type))
                 throw new ArgumentException("The app type is not valid");
+            if (request.SyncCategories?.Count == 0)
+                throw new ArgumentException("Select at least one sync category");
+            var categories = (request.SyncCategories ?? new List<int>()).Concat(request.SyncAnimeCategories ?? new List<int>());
+            if (!AppSyncCategories.ByApp[request.Type].AreAvailable(categories))
+                throw new ArgumentException($"Some of the categories are not available in {request.Type}");
             ValidateUrl(request.Url, "app");
             if (!string.IsNullOrWhiteSpace(request.JackettUrl))
                 ValidateUrl(request.JackettUrl, "Jackett");
@@ -690,6 +692,8 @@ namespace Jackett.Common.Services
                 NameSuffix = app.NameSuffix,
                 Enabled = app.Enabled,
                 ExcludedIndexers = app.ExcludedIndexers.ToList(),
+                SyncCategories = app.SyncCategories?.ToList(),
+                SyncAnimeCategories = app.SyncAnimeCategories?.ToList(),
                 OwnedIndexers = app.OwnedIndexers.Select(r => new AppSyncOwnedIndexer
                 {
                     IndexerId = r.IndexerId,
@@ -713,6 +717,8 @@ namespace Jackett.Common.Services
                 NameSuffix = app.NameSuffix,
                 Enabled = app.Enabled,
                 ExcludedIndexers = app.ExcludedIndexers.ToList(),
+                SyncCategories = app.SyncCategories?.ToList(),
+                SyncAnimeCategories = app.SyncAnimeCategories?.ToList(),
                 IsSyncing = _nextSyncIds.Contains(app.Id) || _runningSyncIds.Contains(app.Id),
                 Progress = _runningId == app.Id ? _progress : null,
                 LastResult = app.LastResult
