@@ -22,7 +22,7 @@ namespace Jackett.Common.Services.AppSync
         public override AppSyncCategories Categories { get; } = new AppSyncCategories
         {
             AvailableCategories = new[] { TorznabCatType.Movies, TorznabCatType.Other, TorznabCatType.TV },
-            SyncCategories = AppSyncCategories.GetIds(
+            DefaultCategories = AppSyncCategories.GetIds(
                 TorznabCatType.Movies, TorznabCatType.MoviesForeign, TorznabCatType.MoviesOther, TorznabCatType.MoviesSD,
                 TorznabCatType.MoviesHD, TorznabCatType.MoviesUHD, TorznabCatType.MoviesBluRay, TorznabCatType.Movies3D,
                 TorznabCatType.MoviesDVD, TorznabCatType.MoviesWEBDL, TorznabCatType.Other)

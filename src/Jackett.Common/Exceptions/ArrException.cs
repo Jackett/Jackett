@@ -7,6 +7,9 @@ namespace Jackett.Common.Exceptions
     {
         public bool IsNotFound { get; set; }
 
+        // The app did not answer, but it may have received the request and finish it later
+        public bool MayHaveSucceeded { get; set; }
+
         public ArrException(string message, Exception innerException = null)
             : base(message, innerException)
         {

@@ -1674,11 +1674,10 @@ function displayAppSetup(app) {
 
     var appCategories = null;
 
-    // null to use the default ones
-    function getCategories(id, field) {
+    function getCategories(id, field, defaultField) {
         if (!appCategories)
             return app[field];
-        var defaults = appCategories[dialog.find("#app-type").val()][field];
+        var defaults = appCategories[dialog.find("#app-type").val()][defaultField];
         var selected = (dialog.find(id).val() || []).map(Number);
         var isDefault = !defaults || (selected.length == defaults.length && selected.every(c => defaults.includes(c)));
         return isDefault ? null : selected;
@@ -1689,10 +1688,10 @@ function displayAppSetup(app) {
             return;
         var type = dialog.find("#app-type").val();
         var categories = appCategories[type];
-        fillCategories(dialog.find("#app-categories"), categories, selected.SyncCategories || categories.SyncCategories);
+        fillCategories(dialog.find("#app-categories"), categories, selected.SyncCategories || categories.DefaultCategories);
         fillCategories(dialog.find("#app-anime-categories"), categories,
-            selected.SyncAnimeCategories || categories.SyncAnimeCategories || []);
-        dialog.find("#app-anime-categories-group").toggle(categories.SyncAnimeCategories !== null);
+            selected.SyncAnimeCategories || categories.DefaultAnimeCategories || []);
+        dialog.find("#app-anime-categories-group").toggle(categories.DefaultAnimeCategories !== null);
     }
 
     function fillCategories(select, categories, selectedIds) {
@@ -1722,8 +1721,8 @@ function displayAppSetup(app) {
             JackettUrl: getValue("#app-jackett-url"),
             NameSuffix: getValue("#app-name-suffix"),
             ExcludedIndexers: (dialog.find("#app-excluded").val() || []).concat(hiddenExcludedIds),
-            SyncCategories: getCategories("#app-categories", "SyncCategories"),
-            SyncAnimeCategories: getCategories("#app-anime-categories", "SyncAnimeCategories"),
+            SyncCategories: getCategories("#app-categories", "SyncCategories", "DefaultCategories"),
+            SyncAnimeCategories: getCategories("#app-anime-categories", "SyncAnimeCategories", "DefaultAnimeCategories"),
             Enabled: dialog.find("#app-enabled").is(":checked")
         };
     }

@@ -227,7 +227,6 @@ namespace Jackett.Common.Services.AppSync
             if (body != null)
                 request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
 
-            // when an indexer is saved, the app connects to Jackett and tests the tracker before it responds
             var timeout = body == null ? _timeout : _saveTimeout;
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cancellation.CancelAfter(timeout);
@@ -240,7 +239,8 @@ namespace Jackett.Common.Services.AppSync
                 {
                     throw new ArrException(GetErrorMessage(response.StatusCode, content))
                     {
-                        IsNotFound = response.StatusCode == HttpStatusCode.NotFound && ParseJson(content) is JObject
+                        IsNotFound = response.StatusCode == HttpStatusCode.NotFound && ParseJson(content) is JObject,
+                        MayHaveSucceeded = response.StatusCode == HttpStatusCode.GatewayTimeout
                     };
                 }
 
@@ -250,12 +250,18 @@ namespace Jackett.Common.Services.AppSync
             {
                 var hint = body == null ? "" : ". Check that it can reach the Jackett URL. The tracker may also be too slow";
                 throw new ArrException(
-                    $"{Type} did not respond within {timeout.TotalSeconds:0} seconds{hint}", e);
+                    $"{Type} did not respond within {timeout.TotalSeconds:0} seconds{hint}", e)
+                {
+                    MayHaveSucceeded = true
+                };
             }
             catch (HttpRequestException e)
             {
                 // the useful part (connection refused, unknown host...) is in the innermost exception
-                throw new ArrException($"Unable to connect to {Type}: {e.GetBaseException().Message}", e);
+                throw new ArrException($"Unable to connect to {Type}: {e.GetBaseException().Message}", e)
+                {
+                    MayHaveSucceeded = true
+                };
             }
         }
 
@@ -288,7 +294,6 @@ namespace Jackett.Common.Services.AppSync
             if (statusCode == HttpStatusCode.NotFound)
                 return $"The {Type} API was not found (HTTP 404). Check the URL and the app type";
 
-            // validation errors are a list and the others are an object
             var details = ParseJson(content) switch
             {
                 JArray errors => string.Join("; ", errors.OfType<JObject>()

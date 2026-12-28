@@ -301,7 +301,9 @@ namespace Jackett.Test.Common.Services.AppSync
             _client = new SonarrClient(_handler, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
             _handler.ReplyNever();
 
-            AssertError("Sonarr did not respond within 1 seconds", () => _client.GetIndexersAsync(Connection()));
+            var error = Assert.ThrowsAsync<ArrException>(() => _client.GetIndexersAsync(Connection()));
+            Assert.AreEqual("Sonarr did not respond within 1 seconds", error.Message);
+            Assert.IsTrue(error.MayHaveSucceeded);
 
             _handler.ReplyNever();
             AssertError("Sonarr did not respond within 2 seconds. Check that it can reach the Jackett URL. " +
@@ -333,7 +335,6 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public void CanBeCreatedByTheContainer()
         {
-            // same registration as JackettModule
             var builder = new ContainerBuilder();
             builder.RegisterAssemblyTypes(typeof(ArrClientBase).Assembly).AssignableTo<IArrClient>()
                    .AsImplementedInterfaces().SingleInstance();

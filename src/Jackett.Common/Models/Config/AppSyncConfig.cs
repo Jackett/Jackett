@@ -24,7 +24,6 @@ namespace Jackett.Common.Models.Config
         public string Id { get; set; }
         public string Name { get; set; }
         public AppSyncAppType Type { get; set; }
-
         public string Url { get; set; }
 
         // Encrypted, never store or return it in clear text
@@ -34,15 +33,16 @@ namespace Jackett.Common.Models.Config
         public string JackettUrl { get; set; }
 
         public string NameSuffix { get; set; }
-
         public bool Enabled { get; set; } = true;
         public List<string> ExcludedIndexers { get; set; } = new List<string>();
 
         // Null to use the default ones
         public List<int> SyncCategories { get; set; }
         public List<int> SyncAnimeCategories { get; set; }
-
         public List<AppSyncOwnedIndexer> OwnedIndexers { get; set; } = new List<AppSyncOwnedIndexer>();
+
+        // Sent to the app without knowing yet if it created them, so they do not have a remote ID
+        public List<AppSyncOwnedIndexer> PendingIndexers { get; set; } = new List<AppSyncOwnedIndexer>();
 
         public AppSyncRunResult LastResult { get; set; }
     }
@@ -51,9 +51,7 @@ namespace Jackett.Common.Models.Config
     {
         public string IndexerId { get; set; }
         public int RemoteId { get; set; }
-
         public string Name { get; set; }
-
         public string BaseUrl { get; set; }
 
         // Hash of the last Jackett API key sent. Stored per indexer so a failed update is retried in the next sync

@@ -119,17 +119,14 @@ namespace Jackett.Test.Common.Services.AppSync
             remote.Name = name;
             remote.BaseUrl = $"{url}/API/v2.0/indexers/FOO/results/torznab/";
 
-            // configured
             var action = Build(App(), new[] { Local("foo", 5000) }, remote).Actions.Single();
             Assert.AreEqual(AppSyncActionType.AlreadyExists, action.Type);
             Assert.AreEqual(7, action.RemoteId);
 
-            // excluded
             var app = App();
             app.ExcludedIndexers.Add("foo");
             Assert.AreEqual(AppSyncActionType.Excluded, Build(app, new[] { Local("foo", 5000) }, remote).Actions.Single().Type);
 
-            // removed from Jackett
             Assert.IsEmpty(Build(App(), new[] { Local("bar", 2000) }, remote).Actions);
         }
 
@@ -227,11 +224,9 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual("foo name [J]", action.NewName);
             Assert.AreEqual("foo name [J]", action.OwnedName);
 
-            // chosen by the user
             remote.Name = "Mine";
             Assert.IsEmpty(Build(app, locals, remote).Actions);
 
-            // already done
             remote.Name = record.Name = "foo name [J]";
             Assert.IsEmpty(Build(app, locals, remote).Actions);
             Assert.AreEqual("foo name [J]", Build(app, locals).Actions.Single().Name);

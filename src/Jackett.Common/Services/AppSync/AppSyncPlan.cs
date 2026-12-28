@@ -33,11 +33,8 @@ namespace Jackett.Common.Services.AppSync
         public AppSyncActionType Type { get; set; }
         public string IndexerId { get; set; }
         public string Name { get; set; }
-
         public string NewName { get; set; }
-
         public string OwnedName { get; set; }
-
         public int? RemoteId { get; set; }
 
         // URL the remote indexer had when the plan was made, used to detect later changes before touching it
@@ -45,14 +42,13 @@ namespace Jackett.Common.Services.AppSync
 
         public string BaseUrl { get; set; }
         public IReadOnlyCollection<int> Categories { get; set; }
-
         public IReadOnlyCollection<int> AnimeCategories { get; set; }
     }
 
     public class AppSyncPlan
     {
         public List<AppSyncAction> Actions { get; } = new List<AppSyncAction>();
-
+        public List<AppSyncOwnedIndexer> RecoveredRecords { get; } = new List<AppSyncOwnedIndexer>();
         public List<AppSyncOwnedIndexer> StaleRecords { get; } = new List<AppSyncOwnedIndexer>();
     }
 }

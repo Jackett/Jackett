@@ -23,11 +23,11 @@ namespace Jackett.Common.Services.AppSync
         public override AppSyncCategories Categories { get; } = new AppSyncCategories
         {
             AvailableCategories = new[] { TorznabCatType.TV, TorznabCatType.Other, TorznabCatType.Movies },
-            SyncCategories = AppSyncCategories.GetIds(
+            DefaultCategories = AppSyncCategories.GetIds(
                 TorznabCatType.TV, TorznabCatType.TVWEBDL, TorznabCatType.TVForeign, TorznabCatType.TVSD,
                 TorznabCatType.TVHD, TorznabCatType.TVUHD, TorznabCatType.TVOther, TorznabCatType.TVSport,
                 TorznabCatType.TVDocumentary, TorznabCatType.Other),
-            SyncAnimeCategories = AppSyncCategories.GetIds(TorznabCatType.TVAnime)
+            DefaultAnimeCategories = AppSyncCategories.GetIds(TorznabCatType.TVAnime)
         };
 
         protected override IReadOnlyList<string> ApiVersions { get; } = new[] { "v3" };

@@ -8,11 +8,8 @@ namespace Jackett.Common.Models.DTO
         public string Name { get; set; }
         public AppSyncAppType Type { get; set; }
         public string Url { get; set; }
-
         public string ApiKey { get; set; }
-
         public string JackettUrl { get; set; }
-
         public string NameSuffix { get; set; }
 
         // Ignored when the app is added, because new apps are always disabled
@@ -29,7 +26,7 @@ namespace Jackett.Common.Models.DTO
         public int Total { get; set; }
     }
 
-    // What the API returns. It must never include the API key
+    // It must never include the API key
     public class AppSyncAppResponse
     {
         public string Id { get; set; }
@@ -37,20 +34,14 @@ namespace Jackett.Common.Models.DTO
         public AppSyncAppType Type { get; set; }
         public string Url { get; set; }
         public bool HasApiKey { get; set; }
-
         public string JackettUrl { get; set; }
-
         public string NameSuffix { get; set; }
-
         public bool Enabled { get; set; }
         public List<string> ExcludedIndexers { get; set; }
         public List<int> SyncCategories { get; set; }
         public List<int> SyncAnimeCategories { get; set; }
-
         public bool IsSyncing { get; set; }
-
         public AppSyncProgress Progress { get; set; }
-
         public AppSyncRunResult LastResult { get; set; }
     }
 }

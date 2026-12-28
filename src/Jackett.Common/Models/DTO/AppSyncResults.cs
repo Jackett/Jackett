@@ -11,9 +11,7 @@ namespace Jackett.Common.Models.DTO
         Create,
         Update,
         Delete,
-
         AlreadyExists,
-
         Excluded
     }
 
@@ -22,16 +20,13 @@ namespace Jackett.Common.Models.DTO
         public string IndexerId { get; set; }
         public string Name { get; set; }
         public AppSyncActionType Action { get; set; }
-
         public string Error { get; set; }
     }
 
     public class AppSyncRunResult
     {
         public DateTime Date { get; set; }
-
         public string Error { get; set; }
-
         public List<AppSyncIndexerResult> Indexers { get; set; } = new List<AppSyncIndexerResult>();
     }
 }

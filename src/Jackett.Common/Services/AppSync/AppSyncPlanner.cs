@@ -74,7 +74,7 @@ namespace Jackett.Common.Services.AppSync
         public static List<int> GetAppCategories(AppSyncApp app, AppSyncCategories defaults,
                                                  IEnumerable<int> indexerCategories)
         {
-            var wanted = app.SyncCategories ?? defaults.SyncCategories;
+            var wanted = app.SyncCategories ?? defaults.DefaultCategories;
             var categories = indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
 
             // Most indexers have Other, so alone it does not mean that the indexer is useful for the app
@@ -84,7 +84,7 @@ namespace Jackett.Common.Services.AppSync
         private static List<int> GetAnimeCategories(AppSyncApp app, AppSyncCategories defaults,
                                                     IEnumerable<int> indexerCategories)
         {
-            var wanted = app.SyncAnimeCategories ?? defaults.SyncAnimeCategories;
+            var wanted = app.SyncAnimeCategories ?? defaults.DefaultAnimeCategories;
             return wanted == null ? null : indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
         }
 
@@ -182,6 +182,24 @@ namespace Jackett.Common.Services.AppSync
                 {
                     plan.StaleRecords.Add(record);
                 }
+            }
+
+            foreach (var pending in app.PendingIndexers)
+            {
+                var match = matches.Values.FirstOrDefault(
+                    m => !m.IsOwned && m.Remote.Name == pending.Name && m.Remote.BaseUrl == pending.BaseUrl);
+                if (match == null)
+                    continue;
+
+                match.Record = new AppSyncOwnedIndexer
+                {
+                    IndexerId = pending.IndexerId,
+                    RemoteId = match.Remote.Id,
+                    Name = pending.Name,
+                    BaseUrl = pending.BaseUrl,
+                    ApiKeyHash = pending.ApiKeyHash
+                };
+                plan.RecoveredRecords.Add(match.Record);
             }
 
             return matches.Values.ToLookup(m => m.IndexerId, StringComparer.OrdinalIgnoreCase);

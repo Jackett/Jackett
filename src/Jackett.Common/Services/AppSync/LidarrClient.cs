@@ -22,7 +22,7 @@ namespace Jackett.Common.Services.AppSync
         public override AppSyncCategories Categories { get; } = new AppSyncCategories
         {
             AvailableCategories = new[] { TorznabCatType.Audio, TorznabCatType.Other },
-            SyncCategories = AppSyncCategories.GetIds(
+            DefaultCategories = AppSyncCategories.GetIds(
                 TorznabCatType.Audio, TorznabCatType.AudioMP3, TorznabCatType.AudioLossless, TorznabCatType.AudioOther,
                 TorznabCatType.AudioForeign, TorznabCatType.Other)
         };

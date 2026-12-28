@@ -217,7 +217,6 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual(new[] { "Mine", "tv (Jackett)" }, _arr.Remotes.Select(r => r.Name));
             Assert.AreEqual(JackettKey, _arr.LastJackettKey);
 
-            // also after a restart
             _service = CreateService(_Never);
             await _service.SyncAsync(id);
             Assert.IsEmpty(LastResult().Indexers);
@@ -293,11 +292,64 @@ namespace Jackett.Test.Common.Services.AppSync
             StringAssert.DoesNotContain(JackettKey, results[1].Error);
             StringAssert.DoesNotContain(AppKey, results[1].Error);
 
-            // the failed one is retried in the next sync
             _arr.OnWrite = null;
             await _service.SyncAsync(id);
             Assert.AreEqual("b", LastResult().Indexers.Single().IndexerId);
             Assert.AreEqual(3, _arr.Remotes.Count);
+        }
+
+        [Test]
+        public async Task RecognizesIndexerCreatedAfterTheTimeoutAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var id = await AddEnabledAppAsync(Request());
+            _arr.OnWrite = _ => throw new ArrException("Timeout") { MayHaveSucceeded = true };
+            await _service.SyncAsync(id);
+            Assert.AreEqual(1, SavedApp().PendingIndexers.Count);
+
+            // rejected because the first attempt is still running
+            _arr.OnWrite = _ => throw new ArrException("Should be unique");
+            await _service.SyncAsync(id);
+            Assert.AreEqual(1, SavedApp().PendingIndexers.Count);
+
+            _arr.OnWrite = null;
+            _service = CreateService(_Never);
+            var remote = _arr.AddRemote("foo (Jackett)", "http://jackett:9117/api/v2.0/indexers/foo/results/torznab/");
+            remote.Categories = new[] { 5000 };
+            await _service.SyncAsync(id);
+
+            Assert.IsEmpty(LastResult().Indexers);
+            Assert.IsEmpty(SavedApp().PendingIndexers);
+            Assert.AreEqual(remote.Id, SavedApp().OwnedIndexers.Single().RemoteId);
+
+            _indexers.Unconfigure("foo");
+            await _service.SyncAsync(id);
+            Assert.IsEmpty(_arr.Remotes);
+        }
+
+        [Test]
+        public async Task DoesNotTakeAnotherIndexerAfterAFailedCreationAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var id = await AddEnabledAppAsync(Request());
+            const string url = "http://jackett:9117/api/v2.0/indexers/foo/results/torznab/";
+
+            // the app rejected it, so the one that appears later is of the user
+            _arr.OnWrite = _ => throw new ArrException("No results");
+            await _service.SyncAsync(id);
+            Assert.IsEmpty(SavedApp().PendingIndexers);
+            _arr.AddRemote("foo (Jackett)", url);
+            await _service.SyncAsync(id);
+            Assert.AreEqual(AppSyncActionType.AlreadyExists, LastResult().Indexers.Single().Action);
+
+            // the name is not the one that was sent
+            _arr.Remotes.Clear();
+            _arr.OnWrite = _ => throw new ArrException("Timeout") { MayHaveSucceeded = true };
+            await _service.SyncAsync(id);
+            _arr.AddRemote("Mine", url);
+            await _service.SyncAsync(id);
+            Assert.AreEqual(AppSyncActionType.AlreadyExists, LastResult().Indexers.Single().Action);
+            Assert.IsEmpty(SavedApp().OwnedIndexers);
         }
 
         [Test]

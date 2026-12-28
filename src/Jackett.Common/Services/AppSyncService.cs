@@ -120,6 +120,8 @@ namespace Jackett.Common.Services
             {
                 var app = GetApp(id);
                 CheckSavedApiKeyUse(app, request);
+                if (app.Type != request.Type || app.Url != NormalizeUrl(request.Url))
+                    app.PendingIndexers.Clear();
                 if (app.Type != request.Type)
                     app.OwnedIndexers.Clear();
                 else if (app.Url != NormalizeUrl(request.Url))
@@ -433,6 +435,11 @@ namespace Jackett.Common.Services
             {
                 current.OwnedIndexers.RemoveAll(r => staleIds.Contains(r.RemoteId));
                 current.OwnedIndexers.ForEach(r => r.NeedsConfirmation = false);
+                foreach (var record in plan.RecoveredRecords)
+                {
+                    current.PendingIndexers.RemoveAll(r => r.IndexerId == record.IndexerId);
+                    current.OwnedIndexers.Add(Copy(record));
+                }
             });
 
             var arrClient = _arrClients[app.Type];
@@ -461,9 +468,22 @@ namespace Jackett.Common.Services
                     {
                         case AppSyncActionType.Create:
                             template ??= await arrClient.GetTemplateAsync(connection, cancellationToken).ConfigureAwait(false);
-                            var remoteId = await arrClient
-                                .CreateIndexerAsync(connection, template, action, jackettApiKey, cancellationToken)
-                                .ConfigureAwait(false);
+                            SetPendingIndexer(app, action, apiKeyHash);
+                            int remoteId;
+                            try
+                            {
+                                remoteId = await arrClient
+                                    .CreateIndexerAsync(connection, template, action, jackettApiKey, cancellationToken)
+                                    .ConfigureAwait(false);
+                            }
+                            catch (ArrException e) when (!e.MayHaveSucceeded &&
+                                                         app.PendingIndexers.All(r => r.IndexerId != action.IndexerId))
+                            {
+                                // if there was an earlier attempt, that one could still finish
+                                UpdateApp(app, current => current.PendingIndexers.RemoveAll(r => r.IndexerId == action.IndexerId));
+                                throw;
+                            }
+
                             SetOwnedIndexer(app, remoteId, action, apiKeyHash);
                             break;
                         case AppSyncActionType.Update:
@@ -524,11 +544,26 @@ namespace Jackett.Common.Services
         private void SetOwnedIndexer(AppSyncApp app, int remoteId, AppSyncAction action, string apiKeyHash) =>
             UpdateApp(app, current =>
             {
+                current.PendingIndexers.RemoveAll(r => r.IndexerId == action.IndexerId);
                 current.OwnedIndexers.RemoveAll(r => r.RemoteId == remoteId);
                 current.OwnedIndexers.Add(new AppSyncOwnedIndexer
                 {
                     IndexerId = action.IndexerId,
                     RemoteId = remoteId,
+                    Name = action.OwnedName,
+                    BaseUrl = action.BaseUrl,
+                    ApiKeyHash = apiKeyHash
+                });
+            });
+
+        // Saved before the request, because Jackett may stop waiting for it or be restarted
+        private void SetPendingIndexer(AppSyncApp app, AppSyncAction action, string apiKeyHash) =>
+            UpdateApp(app, current =>
+            {
+                current.PendingIndexers.RemoveAll(r => r.IndexerId == action.IndexerId);
+                current.PendingIndexers.Add(new AppSyncOwnedIndexer
+                {
+                    IndexerId = action.IndexerId,
                     Name = action.OwnedName,
                     BaseUrl = action.BaseUrl,
                     ApiKeyHash = apiKeyHash
@@ -590,7 +625,7 @@ namespace Jackett.Common.Services
                                    .Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim())
                                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             app.SyncCategories = NormalizeCategories(request.SyncCategories);
-            app.SyncAnimeCategories = _arrClients[request.Type].Categories.SyncAnimeCategories != null
+            app.SyncAnimeCategories = _arrClients[request.Type].Categories.DefaultAnimeCategories != null
                 ? NormalizeCategories(request.SyncAnimeCategories)
                 : null;
             if (!string.IsNullOrWhiteSpace(request.ApiKey))
@@ -697,15 +732,19 @@ namespace Jackett.Common.Services
                 ExcludedIndexers = app.ExcludedIndexers.ToList(),
                 SyncCategories = app.SyncCategories?.ToList(),
                 SyncAnimeCategories = app.SyncAnimeCategories?.ToList(),
-                OwnedIndexers = app.OwnedIndexers.Select(r => new AppSyncOwnedIndexer
-                {
-                    IndexerId = r.IndexerId,
-                    RemoteId = r.RemoteId,
-                    Name = r.Name,
-                    BaseUrl = r.BaseUrl,
-                    ApiKeyHash = r.ApiKeyHash,
-                    NeedsConfirmation = r.NeedsConfirmation
-                }).ToList()
+                OwnedIndexers = app.OwnedIndexers.Select(Copy).ToList(),
+                PendingIndexers = app.PendingIndexers.Select(Copy).ToList()
+            };
+
+        private static AppSyncOwnedIndexer Copy(AppSyncOwnedIndexer record) =>
+            new AppSyncOwnedIndexer
+            {
+                IndexerId = record.IndexerId,
+                RemoteId = record.RemoteId,
+                Name = record.Name,
+                BaseUrl = record.BaseUrl,
+                ApiKeyHash = record.ApiKeyHash,
+                NeedsConfirmation = record.NeedsConfirmation
             };
 
         private AppSyncAppResponse ToResponse(AppSyncApp app) =>
