@@ -23,6 +23,9 @@ namespace Jackett.Common.Services
         private const string MissingJackettUrlMessage =
             "The Jackett URL is required, unless Base URL Override is set in the Jackett configuration";
 
+        // The errors of the apps are saved and shown in the dashboard
+        private const int MaxErrorLength = 2000;
+
         private static readonly TimeSpan _DefaultRequestDelay = TimeSpan.FromSeconds(5);
 
         // The apps connect to Jackett during the sync, so the web server has to be ready
@@ -649,7 +652,9 @@ namespace Jackett.Common.Services
                     message = message.Replace(secret, "(removed)");
             }
 
-            return CleanseLogMessage.Cleanse(message);
+            // cut at the end, because a part of a key would not be recognized
+            message = CleanseLogMessage.Cleanse(message);
+            return message.Length > MaxErrorLength ? message.Substring(0, MaxErrorLength) + "..." : message;
         }
 
         private static string HashApiKey(string apiKey) => (apiKey ?? "").SHA256Hash();

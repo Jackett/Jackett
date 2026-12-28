@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -243,6 +244,17 @@ namespace Jackett.Test.Common.Services.AppSync
             AssertError("Sonarr did not respond within 2 seconds. Check that it can reach the Jackett URL. " +
                         "The tracker may also be too slow",
                         () => _client.CreateIndexerAsync(Connection(), Indexer(0, ""), Action(null), JackettKey));
+        }
+
+        [Test]
+        public void RejectsHugeResponses()
+        {
+            // a stream, because the limit does not apply to what is already in memory
+            var content = new StreamContent(new MemoryStream(new byte[11 * 1024 * 1024]));
+            _handler.Reply(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content }));
+
+            var error = Assert.ThrowsAsync<ArrException>(() => _client.GetIndexersAsync(Connection()));
+            StringAssert.StartsWith("Unable to connect to Sonarr", error.Message);
         }
 
         [Test]

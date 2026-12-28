@@ -297,6 +297,18 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task LongErrorsAreCutWithoutLeavingPartOfAKeyAsync()
+        {
+            var id = await AddEnabledAppAsync(Request());
+            _indexers.Add("foo", 5000);
+            _arr.OnRead = _ => throw new ArrException(new string('x', 1995) + AppKey + new string('y', 5000));
+
+            var error = Assert.ThrowsAsync<ArrException>(() => _service.PreviewAsync(id));
+
+            Assert.AreEqual(new string('x', 1995) + "(remo...", error.Message);
+        }
+
+        [Test]
         public async Task SavedApiKeyIsNotSentToAnotherServerAsync()
         {
             var id = await AddEnabledAppAsync(Request());

@@ -22,6 +22,9 @@ namespace Jackett.Common.Services.AppSync
         private static readonly TimeSpan _DefaultTimeout = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan _DefaultSaveTimeout = TimeSpan.FromSeconds(30);
 
+        // Far more than what the apps return, only to not exhaust the memory if the URL is wrong or malicious
+        private const int MaxResponseSize = 10 * 1024 * 1024;
+
         private readonly HttpClient _httpClient;
         private readonly TimeSpan _timeout;
         private readonly TimeSpan _saveTimeout;
@@ -34,7 +37,11 @@ namespace Jackett.Common.Services.AppSync
         public ArrClient(HttpMessageHandler handler, TimeSpan timeout, TimeSpan saveTimeout)
         {
             // each request has its own timeout
-            _httpClient = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+            _httpClient = new HttpClient(handler)
+            {
+                Timeout = Timeout.InfiniteTimeSpan,
+                MaxResponseContentBufferSize = MaxResponseSize
+            };
             _timeout = timeout;
             _saveTimeout = saveTimeout;
         }
