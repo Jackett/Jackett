@@ -632,6 +632,9 @@ namespace Jackett.Common.Services
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
                 uri.Query.Length > 0 || uri.Fragment.Length > 0)
                 throw new ArgumentException($"The {name} URL is not valid. It must be like http://host:port");
+            // it would be saved and shown in clear text
+            if (uri.UserInfo.Length > 0)
+                throw new ArgumentException($"The {name} URL must not include a user or password");
         }
 
         private static string NormalizeUrl(string url) => url.Trim().TrimEnd('/');

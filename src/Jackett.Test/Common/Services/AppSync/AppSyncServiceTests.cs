@@ -93,6 +93,8 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             AssertInvalid(r => r.Name = " ");
             AssertInvalid(r => r.ApiKey = "");
+            AssertInvalid(r => r.Url = "http://user:pass@sonarr:8989");
+            AssertInvalid(r => r.JackettUrl = "http://user:pass@jackett:9117");
             AssertInvalid(r => r.Url = null);
             AssertInvalid(r => r.Url = "ftp://sonarr");
             AssertInvalid(r => r.JackettUrl = "jackett:9117");
