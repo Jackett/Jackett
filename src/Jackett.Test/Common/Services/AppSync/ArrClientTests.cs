@@ -361,13 +361,17 @@ namespace Jackett.Test.Common.Services.AppSync
         private IArrClient Client(AppSyncAppType type)
         {
             var timeout = TimeSpan.FromSeconds(30);
-            return type switch
+            switch (type)
             {
-                AppSyncAppType.Sonarr => new SonarrClient(_handler, timeout, timeout),
-                AppSyncAppType.Radarr => new RadarrClient(_handler, timeout, timeout),
-                AppSyncAppType.Lidarr => new LidarrClient(_handler, timeout, timeout),
-                _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
-            };
+                case AppSyncAppType.Sonarr:
+                    return new SonarrClient(_handler, timeout, timeout);
+                case AppSyncAppType.Radarr:
+                    return new RadarrClient(_handler, timeout, timeout);
+                case AppSyncAppType.Lidarr:
+                    return new LidarrClient(_handler, timeout, timeout);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(type), type, null);
+            }
         }
 
         private static ArrConnection Connection(string url = "http://sonarr:8989") =>
