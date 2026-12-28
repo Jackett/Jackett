@@ -28,6 +28,7 @@ settings:
 caps:
   categorymappings:
     - {id: porn, cat: XXX, desc: "Porn"}
+    - {id: porn/Ai-porn, cat: XXX, desc: "Ai-porn"}
     - {id: porn/Amateur, cat: XXX, desc: "Amateur"}
     - {id: porn/Anal, cat: XXX, desc: "Anal"}
     - {id: porn/Asian, cat: XXX, desc: "Asian"}
@@ -59,6 +60,7 @@ caps:
     - {id: porn/Vintage, cat: XXX, desc: "Vintage"}
     - {id: porn/Wrestling, cat: XXX, desc: "Wrestling"}
     - {id: nonporn, cat: Other, desc: "NonPorn"}
+    - {id: nonporn/Ai-nonporn, cat: Other, desc: "Ai-nonporn"}
     - {id: nonporn/Anime, cat: TV/Anime, desc: "Anime"}
     - {id: nonporn/Applications, cat: PC, desc: "Applications"}
     - {id: nonporn/Asian-BL, cat: TV, desc: "Asian-BL"}
