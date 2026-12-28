@@ -90,10 +90,10 @@ namespace Jackett.Server.Controllers
         }
 
         [HttpPost("sync")]
-        public async Task<IActionResult> SyncAll()
+        public async Task<IActionResult> SyncAllAsync()
         {
             await _appSyncService.SyncAllAsync();
-            return Accepted();
+            return NoContent();
         }
     }
 }

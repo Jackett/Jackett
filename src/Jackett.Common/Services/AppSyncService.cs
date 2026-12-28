@@ -512,7 +512,9 @@ namespace Jackett.Common.Services
         }
 
         private static bool ChangesTheApp(AppSyncAction action) =>
-            action.Type != AppSyncActionType.AlreadyExists && action.Type != AppSyncActionType.Excluded;
+            action.Type == AppSyncActionType.Create ||
+            action.Type == AppSyncActionType.Update ||
+            action.Type == AppSyncActionType.Delete;
 
         private async Task<AppSyncPlan> BuildPlanAsync(AppSyncApp app, ArrConnection connection, string apiKeyHash,
                                                        CancellationToken cancellationToken)

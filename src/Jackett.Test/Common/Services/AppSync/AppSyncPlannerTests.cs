@@ -48,7 +48,7 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             var locals = new[] { Local("foo", 2000, 8000) };
             var app = App();
-            Assert.IsEmpty(Build(app, locals).Actions);
+            AssertAll(AppSyncActionType.NoMatchingCategories, Build(app, locals));
 
             app.SyncCategories = new List<int> { 8000 };
             Assert.AreEqual(new[] { 8000 }, Build(app, locals).Actions.Single().Categories);
@@ -82,8 +82,8 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public void SkipsIndexerWithoutCategoriesForTheApp()
         {
-            Assert.IsEmpty(Build(App(), new[] { Local("foo", 2000, 100044) }).Actions);
-            Assert.IsEmpty(Build(App(AppSyncAppType.Lidarr), new[] { Local("foo", 3020, 3030) }).Actions);
+            AssertAll(AppSyncActionType.NoMatchingCategories, Build(App(), new[] { Local("foo", 2000, 100044) }));
+            AssertAll(AppSyncActionType.NoMatchingCategories, Build(App(AppSyncAppType.Lidarr), new[] { Local("foo", 3020, 3030) }));
         }
 
         [Test]
@@ -127,7 +127,7 @@ namespace Jackett.Test.Common.Services.AppSync
             app.ExcludedIndexers.Add("foo");
             Assert.AreEqual(AppSyncActionType.Excluded, Build(app, new[] { Local("foo", 5000) }, remote).Actions.Single().Type);
 
-            Assert.IsEmpty(Build(App(), new[] { Local("bar", 2000) }, remote).Actions);
+            AssertAll(AppSyncActionType.NoMatchingCategories, Build(App(), new[] { Local("bar", 2000) }, remote));
         }
 
         [Test]
@@ -148,7 +148,7 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             var plan = Build(App(Owned("foo", 7)), new[] { Local("foo", 5070, 5000) }, Remote(7, "foo", 5000, 5070));
 
-            Assert.IsEmpty(plan.Actions);
+            AssertAll(AppSyncActionType.UpToDate, plan);
             Assert.IsEmpty(plan.StaleRecords);
         }
 
@@ -225,10 +225,10 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual("foo name [J]", action.OwnedName);
 
             remote.Name = "Mine";
-            Assert.IsEmpty(Build(app, locals, remote).Actions);
+            AssertAll(AppSyncActionType.UpToDate, Build(app, locals, remote));
 
             remote.Name = record.Name = "foo name [J]";
-            Assert.IsEmpty(Build(app, locals, remote).Actions);
+            AssertAll(AppSyncActionType.UpToDate, Build(app, locals, remote));
             Assert.AreEqual("foo name [J]", Build(app, locals).Actions.Single().Name);
         }
 
@@ -260,7 +260,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var plan = Build(App(Owned("old", 7), Owned("new", 8)), new[] { local, Local("old", 5000) },
                              Remote(7, "old", 5000), Remote(8, "new", 5000));
 
-            Assert.IsEmpty(plan.Actions);
+            AssertAll(AppSyncActionType.UpToDate, plan);
         }
 
         [Test]
@@ -315,7 +315,8 @@ namespace Jackett.Test.Common.Services.AppSync
 
         [Test]
         public void KeepsOwnedIndexerThatLosesItsCategories() =>
-            Assert.IsEmpty(Build(App(Owned("foo", 7)), new[] { Local("foo", 2000) }, Remote(7, "foo", 5000)).Actions);
+            AssertAll(AppSyncActionType.NoMatchingCategories,
+                      Build(App(Owned("foo", 7)), new[] { Local("foo", 2000) }, Remote(7, "foo", 5000)));
 
         [Test]
         public void RecreatesOwnedIndexerDeletedInTheApp()
@@ -337,7 +338,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             var plan = Build(App(record), new[] { Local("other", 2000) }, remote);
 
-            Assert.IsEmpty(plan.Actions);
+            AssertAll(AppSyncActionType.NoMatchingCategories, plan);
             Assert.AreSame(record, plan.StaleRecords.Single());
         }
 
@@ -382,7 +383,7 @@ namespace Jackett.Test.Common.Services.AppSync
             manual.Name = "Mine";
             var remotes = new[] { manual, Remote(2, "foo", 5000), Remote(7, "foo", 5000) };
 
-            Assert.IsEmpty(Build(App(Owned("foo", 7)), new[] { Local("foo", 5000) }, remotes).Actions);
+            AssertAll(AppSyncActionType.UpToDate, Build(App(Owned("foo", 7)), new[] { Local("foo", 5000) }, remotes));
         }
 
         [Test]
@@ -416,6 +417,12 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual(remoteId, action.RemoteId);
         }
 
+        private static void AssertAll(AppSyncActionType type, AppSyncPlan plan)
+        {
+            Assert.IsNotEmpty(plan.Actions);
+            Assert.IsTrue(plan.Actions.All(a => a.Type == type));
+        }
+
         private static AppSyncPlan Build(AppSyncApp app, IReadOnlyCollection<AppSyncLocalIndexer> loaded,
                                          params AppSyncRemoteIndexer[] remotes) =>
             AppSyncPlanner.BuildPlan(app, Defaults(app.Type), loaded, remotes, KeyHash);
@@ -438,6 +445,7 @@ namespace Jackett.Test.Common.Services.AppSync
             {
                 IndexerId = indexerId,
                 RemoteId = remoteId,
+                Name = Remote(remoteId, indexerId).Name,
                 ApiKeyHash = KeyHash
             };
 

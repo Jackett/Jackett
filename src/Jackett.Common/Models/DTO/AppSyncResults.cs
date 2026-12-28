@@ -11,7 +11,9 @@ namespace Jackett.Common.Models.DTO
         Create,
         Update,
         Delete,
+        UpToDate,
         AlreadyExists,
+        NoMatchingCategories,
         Excluded
     }
 

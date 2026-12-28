@@ -212,14 +212,14 @@ namespace Jackett.Test.Common.Services.AppSync
 
             var result = LastResult();
             Assert.IsNull(result.Error);
-            Assert.AreEqual(AppSyncActionType.Create, result.Indexers.Single().Action);
-            Assert.AreEqual("tv", result.Indexers.Single().IndexerId);
+            Assert.AreEqual(AppSyncActionType.NoMatchingCategories, result.Indexers.Single(i => i.IndexerId != "tv").Action);
+            Assert.AreEqual(AppSyncActionType.Create, result.Indexers.Single(i => i.IndexerId == "tv").Action);
             Assert.AreEqual(new[] { "Mine", "tv (Jackett)" }, _arr.Remotes.Select(r => r.Name));
             Assert.AreEqual(JackettKey, _arr.LastJackettKey);
 
             _service = CreateService(_Never);
             await _service.SyncAsync(id);
-            Assert.IsEmpty(LastResult().Indexers);
+            Assert.AreEqual(AppSyncActionType.UpToDate, LastResult().Indexers.Single(i => i.IndexerId == "tv").Action);
             Assert.AreEqual(1, _arr.Writes);
         }
 
@@ -294,7 +294,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             _arr.OnWrite = null;
             await _service.SyncAsync(id);
-            Assert.AreEqual("b", LastResult().Indexers.Single().IndexerId);
+            Assert.AreEqual("b", LastResult().Indexers.Single(i => i.Action == AppSyncActionType.Create).IndexerId);
             Assert.AreEqual(3, _arr.Remotes.Count);
         }
 
@@ -318,7 +318,7 @@ namespace Jackett.Test.Common.Services.AppSync
             remote.Categories = new[] { 5000 };
             await _service.SyncAsync(id);
 
-            Assert.IsEmpty(LastResult().Indexers);
+            Assert.AreEqual(AppSyncActionType.UpToDate, LastResult().Indexers.Single().Action);
             Assert.IsEmpty(SavedApp().PendingIndexers);
             Assert.AreEqual(remote.Id, SavedApp().OwnedIndexers.Single().RemoteId);
 
@@ -730,7 +730,7 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual("[J]", _service.GetApps().Single().NameSuffix);
 
             await _service.SyncAsync(id);
-            Assert.IsEmpty(LastResult().Indexers);
+            Assert.AreEqual(AppSyncActionType.UpToDate, LastResult().Indexers.Single().Action);
 
             // still owned after changing the address of the app
             request.Url = "http://second:8989";

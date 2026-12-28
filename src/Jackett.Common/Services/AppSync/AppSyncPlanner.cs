@@ -9,7 +9,7 @@ namespace Jackett.Common.Services.AppSync
 {
     public static class AppSyncPlanner
     {
-        public const string DefaultNameSuffix = "(Jackett)";
+        private const string DefaultNameSuffix = "(Jackett)";
 
         private static readonly Regex _TorznabUrlRegex = new Regex(
             "/indexers/([^/]+)/results/torznab", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -29,17 +29,10 @@ namespace Jackett.Common.Services.AppSync
 
             var excludedIds = new HashSet<string>(
                 app.ExcludedIndexers.Select(id => ResolveId(id, currentIds)), StringComparer.OrdinalIgnoreCase);
-            var wantedIndexers = loadedIndexers
-                .Where(i => i.IsConfigured && !excludedIds.Contains(i.Id))
-                .OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            foreach (var indexer in wantedIndexers)
-            {
-                var action = PlanIndexer(app, defaults, indexer, remotes[indexer.Id].ToList(), apiKeyHash);
-                if (action != null)
-                    plan.Actions.Add(action);
-            }
+            plan.Actions.AddRange(
+                loadedIndexers.Where(i => i.IsConfigured && !excludedIds.Contains(i.Id))
+                              .OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase)
+                              .Select(i => PlanIndexer(app, defaults, i, remotes[i.Id].ToList(), apiKeyHash)));
 
             var keptIds = new HashSet<string>(
                 loadedIndexers.Where(i => (i.IsConfigured || i.HasSavedConfig) && !excludedIds.Contains(i.Id)).Select(i => i.Id),
@@ -95,7 +88,14 @@ namespace Jackett.Common.Services.AppSync
         {
             var categories = GetAppCategories(app, defaults, indexer.Categories);
             if (categories.Count == 0)
-                return null;
+            {
+                return new AppSyncAction
+                {
+                    Type = AppSyncActionType.NoMatchingCategories,
+                    IndexerId = indexer.Id,
+                    Name = indexer.Name
+                };
+            }
 
             var name = GetName(indexer.Name, app.NameSuffix);
             var action = new AppSyncAction
@@ -126,14 +126,13 @@ namespace Jackett.Common.Services.AppSync
             }
 
             // follow the changes of the suffix, but respect the names chosen by the user
-            var lastName = owned.Record.Name ?? GetName(indexer.Name, null);
+            var lastName = owned.Record.Name;
             if (owned.Remote.Name == lastName && lastName != name)
                 action.NewName = name;
 
-            if (action.NewName == null && !NeedsUpdate(owned, action, apiKeyHash))
-                return null;
-
-            action.Type = AppSyncActionType.Update;
+            action.Type = action.NewName != null || NeedsUpdate(owned, action, apiKeyHash)
+                ? AppSyncActionType.Update
+                : AppSyncActionType.UpToDate;
             action.Name = owned.Remote.Name;
             action.OwnedName = action.NewName ?? lastName;
             action.RemoteId = owned.Remote.Id;
@@ -206,12 +205,9 @@ namespace Jackett.Common.Services.AppSync
         }
 
         private static bool IsConfirmed(AppSyncApp app, AppSyncOwnedIndexer record, AppSyncRemoteIndexer remote) =>
-            (remote.Name == record.Name || HasDefaultSuffix(remote)) &&
+            remote.Name == record.Name &&
             (string.Equals(remote.BaseUrl.TrimEnd('/'), record.BaseUrl?.TrimEnd('/'), StringComparison.OrdinalIgnoreCase) ||
              remote.BaseUrl.StartsWith(GetIndexersUrl(app), StringComparison.OrdinalIgnoreCase));
-
-        private static bool HasDefaultSuffix(AppSyncRemoteIndexer remote) =>
-            remote.Name != null && remote.Name.EndsWith($" {DefaultNameSuffix}", StringComparison.Ordinal);
 
         private static string GetName(string indexerName, string suffix) => $"{indexerName} {suffix ?? DefaultNameSuffix}";
 

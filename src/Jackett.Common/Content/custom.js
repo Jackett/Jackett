@@ -1466,11 +1466,14 @@ var appTypes = [
     { name: "Radarr", url: "http://radarr:7878" },
     { name: "Lidarr", url: "http://lidarr:8686" }
 ];
+// The results are displayed in this order, after the errors
 var appResultTexts = {
     Create: { label: "success", done: "Added", preview: "Will be added" },
     Update: { label: "info", done: "Updated", preview: "Will be updated" },
     Delete: { label: "warning", done: "Deleted", preview: "Will be deleted" },
+    UpToDate: { label: "success", done: "Up to date", preview: "Up to date" },
     AlreadyExists: { label: "default", done: "Already existed, not changed", preview: "Already exists, will not be changed" },
+    NoMatchingCategories: { label: "default", done: "No matching categories", preview: "No matching categories" },
     Excluded: { label: "default", done: "Excluded", preview: "Excluded" }
 };
 
@@ -1613,18 +1616,20 @@ function displayAppDelete(app) {
 }
 
 function displayAppResults(app, result, isPreview) {
+    var actions = Object.keys(appResultTexts);
+    var getOrder = indexer => indexer.Error ? -1 : actions.indexOf(indexer.Action);
+    var indexers = result.Indexers.slice().sort((a, b) => getOrder(a) - getOrder(b));
     var resultsTemplate = Handlebars.compile($("#app-results-modal").html());
     var dialog = $(resultsTemplate({
         title: app.Name + (isPreview ? " - Preview" : " - Last sync"),
         error: result.Error,
-        indexers: result.Indexers.map(function (indexer) {
+        indexers: indexers.map(function (indexer) {
             var texts = appResultTexts[indexer.Action];
             return Object.assign({
                 label: indexer.Error ? "danger" : texts.label,
                 text: indexer.Error ? "Error" : (isPreview ? texts.preview : texts.done)
             }, indexer);
         }),
-        empty_text: isPreview ? "There is nothing to change." : "There was nothing to change.",
         can_enable: isPreview && !app.Enabled
     }));
 
