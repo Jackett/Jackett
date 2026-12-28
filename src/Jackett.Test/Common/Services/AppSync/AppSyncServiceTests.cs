@@ -295,6 +295,30 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task SavedApiKeyIsNotSentToAnotherServerAsync()
+        {
+            var id = await AddEnabledAppAsync(Request());
+            var json = _configuration.Json;
+            foreach (var url in new[] { "http://evil:8989", "http://sonarr:1234", "https://sonarr:8989" })
+            {
+                var request = Request(url);
+                request.ApiKey = " ";
+                Assert.ThrowsAsync<ArgumentException>(() => _service.TestConnectionAsync(request, id));
+                Assert.Throws<ArgumentException>(() => _service.UpdateApp(id, request));
+            }
+
+            Assert.AreEqual("http://sonarr:8989", _arr.LastConnection.Url);
+            Assert.AreEqual(json, _configuration.Json);
+
+            // the same server, or a new key
+            var allowed = Request("http://SONARR:8989/base");
+            allowed.ApiKey = "";
+            await _service.TestConnectionAsync(allowed, id);
+            _service.UpdateApp(id, allowed);
+            _service.UpdateApp(id, Request("http://other:8989"));
+        }
+
+        [Test]
         public async Task PreviewDoesNotChangeAnythingAsync()
         {
             _indexers.Add("foo", 5000);

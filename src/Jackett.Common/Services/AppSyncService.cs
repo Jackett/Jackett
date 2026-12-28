@@ -115,6 +115,7 @@ namespace Jackett.Common.Services
             lock (_stateLock)
             {
                 var app = GetApp(id);
+                CheckSavedApiKeyUse(app, request);
                 if (app.Type != request.Type)
                     app.OwnedIndexers.Clear();
                 else if (app.Url != NormalizeUrl(request.Url))
@@ -197,7 +198,11 @@ namespace Jackett.Common.Services
 
             var apiKey = request.ApiKey?.Trim();
             if (string.IsNullOrEmpty(apiKey) && id != null)
-                apiKey = GetApiKey(GetSnapshot(id));
+            {
+                var app = GetSnapshot(id);
+                CheckSavedApiKeyUse(app, request);
+                apiKey = GetApiKey(app);
+            }
             if (string.IsNullOrEmpty(apiKey))
                 throw new ArgumentException("The API key is required");
 
@@ -605,6 +610,15 @@ namespace Jackett.Common.Services
             else if (GetDefaultJackettUrl() == null)
                 throw new ArgumentException(MissingJackettUrlMessage);
         }
+
+        // Otherwise anyone with access to the dashboard could get the saved API key by sending it to their own server
+        private static void CheckSavedApiKeyUse(AppSyncApp app, AppSyncAppRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.ApiKey) && GetServer(app.Url) != GetServer(request.Url))
+                throw new ArgumentException("The app URL is of another server. Enter the API key again");
+        }
+
+        private static string GetServer(string url) => new Uri(url.Trim()).GetLeftPart(UriPartial.Authority);
 
         // Read each time, so the apps that use it follow the changes in the server configuration
         private string GetDefaultJackettUrl() =>
