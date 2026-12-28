@@ -1754,7 +1754,8 @@ function displayAppSetup(app) {
         enableCaseInsensitiveFiltering: true,
         nonSelectedText: "None",
         disableIfEmpty: true,
-        disabledText: "No configured indexers yet"
+        // it would also be shown when there are indexers but none is selected
+        disabledText: selectableIndexers.length == 0 ? "No configured indexers yet" : ""
     });
     dialog.modal("show");
 }
