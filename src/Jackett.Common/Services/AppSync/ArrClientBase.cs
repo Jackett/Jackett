@@ -16,7 +16,7 @@ using Newtonsoft.Json.Linq;
 namespace Jackett.Common.Services.AppSync
 {
     // It does not use the WebClient of the indexers because that one applies the proxy and FlareSolverr settings
-    public class ArrClient : IArrClient
+    public abstract class ArrClientBase : IArrClient
     {
         // The apps test the tracker when an indexer is saved, and it can be slow
         private static readonly TimeSpan _DefaultTimeout = TimeSpan.FromSeconds(15);
@@ -29,12 +29,12 @@ namespace Jackett.Common.Services.AppSync
         private readonly TimeSpan _timeout;
         private readonly TimeSpan _saveTimeout;
 
-        public ArrClient()
+        protected ArrClientBase()
             : this(CreateHandler(), _DefaultTimeout, _DefaultSaveTimeout)
         {
         }
 
-        public ArrClient(HttpMessageHandler handler, TimeSpan timeout, TimeSpan saveTimeout)
+        protected ArrClientBase(HttpMessageHandler handler, TimeSpan timeout, TimeSpan saveTimeout)
         {
             // each request has its own timeout
             _httpClient = new HttpClient(handler)
@@ -46,14 +46,21 @@ namespace Jackett.Common.Services.AppSync
             _saveTimeout = saveTimeout;
         }
 
+        public abstract AppSyncAppType Type { get; }
+
+        public abstract AppSyncCategories Categories { get; }
+
+        // The preferred one goes first and the oldest one goes last
+        protected abstract IReadOnlyList<string> ApiVersions { get; }
+
         public async Task TestConnectionAsync(ArrConnection connection, CancellationToken cancellationToken = default)
         {
             var status = await SendAsync<JObject>(connection, HttpMethod.Get, "system/status", null, cancellationToken)
                 .ConfigureAwait(false);
 
             var appName = GetString(status["appName"]);
-            if (!string.Equals(appName, connection.Type.ToString(), StringComparison.OrdinalIgnoreCase))
-                throw new ArrException($"Expected {connection.Type}, but the app identifies itself as {appName ?? "unknown"}");
+            if (!string.Equals(appName, Type.ToString(), StringComparison.OrdinalIgnoreCase))
+                throw new ArrException($"Expected {Type}, but the app identifies itself as {appName ?? "unknown"}");
         }
 
         public async Task<List<AppSyncRemoteIndexer>> GetIndexersAsync(ArrConnection connection,
@@ -62,14 +69,7 @@ namespace Jackett.Common.Services.AppSync
             var indexers = await SendAsync<JArray>(connection, HttpMethod.Get, "indexer", null, cancellationToken)
                 .ConfigureAwait(false);
 
-            return indexers.OfType<JObject>().Select(indexer => new AppSyncRemoteIndexer
-            {
-                Id = GetId(connection, indexer),
-                Name = GetString(indexer["name"]),
-                BaseUrl = GetBaseUrl(indexer),
-                Categories = GetCategories(indexer, "categories"),
-                AnimeCategories = GetCategories(indexer, "animeCategories")
-            }).ToList();
+            return indexers.OfType<JObject>().Select(ReadIndexer).ToList();
         }
 
         public async Task<JObject> GetTemplateAsync(ArrConnection connection, CancellationToken cancellationToken = default)
@@ -78,7 +78,7 @@ namespace Jackett.Common.Services.AppSync
                 .ConfigureAwait(false);
 
             var template = schemas.OfType<JObject>().FirstOrDefault(s => GetString(s["implementation"]) == "Torznab") ??
-                           throw new ArrException($"{connection.Type} does not support Torznab indexers");
+                           throw new ArrException($"{Type} does not support Torznab indexers");
             template.Remove("presets");
             return template;
         }
@@ -91,24 +91,25 @@ namespace Jackett.Common.Services.AppSync
             indexer["enableRss"] = true;
             indexer["enableAutomaticSearch"] = true;
             indexer["enableInteractiveSearch"] = true;
+            await SetApiVersionAsync(connection, cancellationToken).ConfigureAwait(false);
             SetFields(connection, indexer, action, jackettApiKey);
 
             var created = await SendAsync<JObject>(
-                connection, HttpMethod.Post, "indexer?forceSave=true", indexer, cancellationToken).ConfigureAwait(false);
-            return GetId(connection, created);
+                connection, HttpMethod.Post, GetSavePath(connection, "indexer"), indexer, cancellationToken).ConfigureAwait(false);
+            return GetId(created);
         }
 
         public async Task UpdateIndexerAsync(ArrConnection connection, AppSyncAction action, string jackettApiKey,
                                              CancellationToken cancellationToken = default)
         {
             var indexer = await FindUnchangedIndexerAsync(connection, action, cancellationToken).ConfigureAwait(false) ??
-                          throw new ArrException($"The indexer no longer exists in {connection.Type}");
+                          throw new ArrException($"The indexer no longer exists in {Type}");
             if (action.NewName != null)
                 indexer["name"] = action.NewName;
             SetFields(connection, indexer, action, jackettApiKey);
 
-            await SendAsync(connection, HttpMethod.Put, $"indexer/{action.RemoteId}?forceSave=true", indexer, cancellationToken)
-                .ConfigureAwait(false);
+            var path = GetSavePath(connection, $"indexer/{action.RemoteId}");
+            await SendAsync(connection, HttpMethod.Put, path, indexer, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task DeleteIndexerAsync(ArrConnection connection, AppSyncAction action,
@@ -120,6 +121,63 @@ namespace Jackett.Common.Services.AppSync
 
             await SendAsync(connection, HttpMethod.Delete, $"indexer/{action.RemoteId}", null, cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        protected virtual AppSyncRemoteIndexer ReadIndexer(JObject indexer) =>
+            new AppSyncRemoteIndexer
+            {
+                Id = GetId(indexer),
+                Name = GetString(indexer["name"]),
+                BaseUrl = GetBaseUrl(indexer),
+                Categories = GetCategories(indexer, "categories")
+            };
+
+        protected virtual void SetFields(ArrConnection connection, JObject indexer, AppSyncAction action,
+                                         string jackettApiKey)
+        {
+            SetField(indexer, "baseUrl", action.BaseUrl);
+            SetField(indexer, "apiPath", "/api");
+            SetField(indexer, "apiKey", jackettApiKey);
+            SetField(indexer, "categories", new JArray(action.Categories));
+        }
+
+        protected virtual string GetSavePath(ArrConnection connection, string path) => $"{path}?forceSave=true";
+
+        protected void SetField(JObject indexer, string name, JToken value)
+        {
+            var field = FindField(indexer, name) ??
+                        throw new ArrException($"This version of {Type} is not supported: field {name} is missing");
+            field["value"] = value;
+        }
+
+        private async Task SetApiVersionAsync(ArrConnection connection, CancellationToken cancellationToken)
+        {
+            if (connection.ApiVersion != null)
+                return;
+
+            JObject info = null;
+            try
+            {
+                info = ParseJson(await SendRequestAsync(connection, HttpMethod.Get, "api", null, cancellationToken)
+                                     .ConfigureAwait(false)) as JObject;
+            }
+            catch (ArrException e) when (e.IsNotFound)
+            {
+                // old versions of the apps do not tell it
+            }
+
+            var current = GetString(info?["current"]);
+            if (current == null)
+            {
+                connection.ApiVersion = ApiVersions.Last();
+                return;
+            }
+
+            var available = ((info["deprecated"] as JArray)?.Select(GetString) ?? Enumerable.Empty<string>()).Append(current);
+            connection.ApiVersion = ApiVersions.FirstOrDefault(available.Contains) ??
+                                    throw new ArrException(
+                                        $"Expected {Type} with API {string.Join(" or ", ApiVersions)}, but the app has " +
+                                        $"API {current}. Check the app type and version");
         }
 
         // A sync can take minutes, so the user may have edited the indexer since the plan was made
@@ -138,7 +196,7 @@ namespace Jackett.Common.Services.AppSync
             }
 
             if (GetBaseUrl(indexer) != action.RemoteBaseUrl)
-                throw new ArrException($"The indexer was modified in {connection.Type} during the sync, so it was not changed");
+                throw new ArrException($"The indexer was modified in {Type} during the sync, so it was not changed");
 
             return indexer;
         }
@@ -148,16 +206,24 @@ namespace Jackett.Common.Services.AppSync
             where T : JToken
         {
             var content = await SendAsync(connection, method, path, body, cancellationToken).ConfigureAwait(false);
-            return ParseJson(content) as T ?? throw UnexpectedResponse(connection);
+            return ParseJson(content) as T ?? throw UnexpectedResponse();
         }
 
         private async Task<string> SendAsync(ArrConnection connection, HttpMethod method, string path, JObject body,
                                              CancellationToken cancellationToken)
         {
-            using var request = new HttpRequestMessage(method, GetApiUri(connection, path));
+            await SetApiVersionAsync(connection, cancellationToken).ConfigureAwait(false);
+            return await SendRequestAsync(connection, method, $"api/{connection.ApiVersion}/{path}", body, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        private async Task<string> SendRequestAsync(ArrConnection connection, HttpMethod method, string path, JObject body,
+                                                    CancellationToken cancellationToken)
+        {
+            using var request = new HttpRequestMessage(method, GetUri(connection, path));
             request.Headers.Add("Accept", "application/json");
             if (!request.Headers.TryAddWithoutValidation("X-Api-Key", connection.ApiKey))
-                throw new ArrException($"The {connection.Type} API key is not valid");
+                throw new ArrException($"The {Type} API key is not valid");
             if (body != null)
                 request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
 
@@ -172,7 +238,7 @@ namespace Jackett.Common.Services.AppSync
                 var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
-                    throw new ArrException(GetErrorMessage(connection, response.StatusCode, content))
+                    throw new ArrException(GetErrorMessage(response.StatusCode, content))
                     {
                         IsNotFound = response.StatusCode == HttpStatusCode.NotFound && ParseJson(content) is JObject
                     };
@@ -184,12 +250,12 @@ namespace Jackett.Common.Services.AppSync
             {
                 var hint = body == null ? "" : ". Check that it can reach the Jackett URL. The tracker may also be too slow";
                 throw new ArrException(
-                    $"{connection.Type} did not respond within {timeout.TotalSeconds:0} seconds{hint}", e);
+                    $"{Type} did not respond within {timeout.TotalSeconds:0} seconds{hint}", e);
             }
             catch (HttpRequestException e)
             {
                 // the useful part (connection refused, unknown host...) is in the innermost exception
-                throw new ArrException($"Unable to connect to {connection.Type}: {e.GetBaseException().Message}", e);
+                throw new ArrException($"Unable to connect to {Type}: {e.GetBaseException().Message}", e);
             }
         }
 
@@ -203,25 +269,24 @@ namespace Jackett.Common.Services.AppSync
                 AllowAutoRedirect = false
             };
 
-        private static Uri GetApiUri(ArrConnection connection, string path)
+        private Uri GetUri(ArrConnection connection, string path)
         {
             if (!Uri.TryCreate(connection.Url, UriKind.Absolute, out var uri) ||
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                throw new ArrException($"The {connection.Type} URL must start with http:// or https://");
+                throw new ArrException($"The {Type} URL must start with http:// or https://");
 
-            var version = connection.Type == AppSyncAppType.Lidarr ? "v1" : "v3";
-            return new Uri($"{uri.GetLeftPart(UriPartial.Path).TrimEnd('/')}/api/{version}/{path}");
+            return new Uri($"{uri.GetLeftPart(UriPartial.Path).TrimEnd('/')}/{path}");
         }
 
-        private static string GetErrorMessage(ArrConnection connection, HttpStatusCode statusCode, string content)
+        private string GetErrorMessage(HttpStatusCode statusCode, string content)
         {
             var code = (int)statusCode;
             if (statusCode == HttpStatusCode.Unauthorized)
-                return $"{connection.Type} rejected the API key";
+                return $"{Type} rejected the API key";
             if (code >= 300 && code < 400)
-                return $"{connection.Type} returned a redirect (HTTP {code}). Check the URL, including its base path";
+                return $"{Type} returned a redirect (HTTP {code}). Check the URL, including its base path";
             if (statusCode == HttpStatusCode.NotFound)
-                return $"The {connection.Type} API was not found (HTTP 404). Check the URL and the app type";
+                return $"The {Type} API was not found (HTTP 404). Check the URL and the app type";
 
             // validation errors are a list and the others are an object
             var details = ParseJson(content) switch
@@ -232,7 +297,7 @@ namespace Jackett.Common.Services.AppSync
                 JObject error => GetString(error["message"]),
                 _ => null
             };
-            return string.IsNullOrWhiteSpace(details) ? $"{connection.Type} returned HTTP {code}" : details;
+            return string.IsNullOrWhiteSpace(details) ? $"{Type} returned HTTP {code}" : details;
         }
 
         private static JToken ParseJson(string content)
@@ -249,38 +314,20 @@ namespace Jackett.Common.Services.AppSync
             }
         }
 
-        private static ArrException UnexpectedResponse(ArrConnection connection) =>
-            new ArrException($"Unexpected response from {connection.Type}. Check the URL");
-
-        private static void SetFields(ArrConnection connection, JObject indexer, AppSyncAction action, string jackettApiKey)
-        {
-            SetField("baseUrl", action.BaseUrl);
-            SetField("apiPath", "/api");
-            SetField("apiKey", jackettApiKey);
-            SetField("categories", new JArray(action.Categories));
-            if (action.AnimeCategories != null)
-                SetField("animeCategories", new JArray(action.AnimeCategories));
-
-            void SetField(string name, JToken value)
-            {
-                var field = FindField(indexer, name) ??
-                            throw new ArrException(
-                                $"This version of {connection.Type} is not supported: field {name} is missing");
-                field["value"] = value;
-            }
-        }
+        private ArrException UnexpectedResponse() =>
+            new ArrException($"Unexpected response from {Type}. Check the URL");
 
         private static JObject FindField(JObject indexer, string name) =>
             (indexer["fields"] as JArray)?.OfType<JObject>().FirstOrDefault(f => GetString(f["name"]) == name);
 
         private static string GetBaseUrl(JObject indexer) => GetString(FindField(indexer, "baseUrl")?["value"]);
 
-        private static List<int> GetCategories(JObject indexer, string fieldName) =>
+        protected static List<int> GetCategories(JObject indexer, string fieldName) =>
             (FindField(indexer, fieldName)?["value"] as JArray)?
             .Where(c => c.Type == JTokenType.Integer).Select(c => (int)c).ToList() ?? new List<int>();
 
-        private static int GetId(ArrConnection connection, JObject indexer) =>
-            indexer["id"] is { Type: JTokenType.Integer } id ? (int)id : throw UnexpectedResponse(connection);
+        private int GetId(JObject indexer) =>
+            indexer["id"] is { Type: JTokenType.Integer } id ? (int)id : throw UnexpectedResponse();
 
         private static string GetString(JToken token) => token?.Type == JTokenType.String ? (string)token : null;
     }

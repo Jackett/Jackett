@@ -4,6 +4,7 @@ using System.Linq;
 using Jackett.Common.Models.Config;
 using Jackett.Common.Models.DTO;
 using Jackett.Common.Services.AppSync;
+using Jackett.Common.Services.Interfaces;
 using Newtonsoft.Json;
 using NUnit.Framework;
 using Assert = NUnit.Framework.Assert;
@@ -26,7 +27,7 @@ namespace Jackett.Test.Common.Services.AppSync
                 100044, 8010, 8000, 6000, 5070, 5060, 5000, 5000, 4000, 3040, 3030, 3020, 3010, 3000, 2040, 2000, 1000
             };
 
-            Assert.AreEqual(expected, AppSyncPlanner.GetAppCategories(App(type), categories));
+            Assert.AreEqual(expected, AppSyncPlanner.GetAppCategories(App(type), Defaults(type), categories));
         }
 
         [Test]
@@ -422,7 +423,10 @@ namespace Jackett.Test.Common.Services.AppSync
 
         private static AppSyncPlan Build(AppSyncApp app, IReadOnlyCollection<AppSyncLocalIndexer> loaded,
                                          params AppSyncRemoteIndexer[] remotes) =>
-            AppSyncPlanner.BuildPlan(app, loaded, remotes, KeyHash);
+            AppSyncPlanner.BuildPlan(app, Defaults(app.Type), loaded, remotes, KeyHash);
+
+        private static AppSyncCategories Defaults(AppSyncAppType type) =>
+            new IArrClient[] { new SonarrClient(), new RadarrClient(), new LidarrClient() }.Single(c => c.Type == type).Categories;
 
         private static AppSyncApp App(params AppSyncOwnedIndexer[] owned) => App(AppSyncAppType.Sonarr, owned);
 

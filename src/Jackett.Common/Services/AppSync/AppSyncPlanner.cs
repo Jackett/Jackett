@@ -14,7 +14,8 @@ namespace Jackett.Common.Services.AppSync
         private static readonly Regex _TorznabUrlRegex = new Regex(
             "/indexers/([^/]+)/results/torznab", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        public static AppSyncPlan BuildPlan(AppSyncApp app, IReadOnlyCollection<AppSyncLocalIndexer> loadedIndexers,
+        public static AppSyncPlan BuildPlan(AppSyncApp app, AppSyncCategories defaults,
+                                            IReadOnlyCollection<AppSyncLocalIndexer> loadedIndexers,
                                             IReadOnlyCollection<AppSyncRemoteIndexer> remoteIndexers, string apiKeyHash)
         {
             var plan = new AppSyncPlan();
@@ -35,7 +36,7 @@ namespace Jackett.Common.Services.AppSync
 
             foreach (var indexer in wantedIndexers)
             {
-                var action = PlanIndexer(app, indexer, remotes[indexer.Id].ToList(), apiKeyHash);
+                var action = PlanIndexer(app, defaults, indexer, remotes[indexer.Id].ToList(), apiKeyHash);
                 if (action != null)
                     plan.Actions.Add(action);
             }
@@ -70,27 +71,29 @@ namespace Jackett.Common.Services.AppSync
             return plan;
         }
 
-        public static List<int> GetAppCategories(AppSyncApp app, IEnumerable<int> indexerCategories)
+        public static List<int> GetAppCategories(AppSyncApp app, AppSyncCategories defaults,
+                                                 IEnumerable<int> indexerCategories)
         {
-            var wanted = app.SyncCategories ?? AppSyncCategories.ByApp[app.Type].SyncCategories;
+            var wanted = app.SyncCategories ?? defaults.SyncCategories;
             var categories = indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
 
             // Most indexers have Other, so alone it does not mean that the indexer is useful for the app
             return categories.All(IsOther) && !wanted.All(IsOther) ? new List<int>() : categories;
         }
 
-        private static List<int> GetAnimeCategories(AppSyncApp app, IEnumerable<int> indexerCategories)
+        private static List<int> GetAnimeCategories(AppSyncApp app, AppSyncCategories defaults,
+                                                    IEnumerable<int> indexerCategories)
         {
-            var wanted = app.SyncAnimeCategories ?? AppSyncCategories.ByApp[app.Type].SyncAnimeCategories;
+            var wanted = app.SyncAnimeCategories ?? defaults.SyncAnimeCategories;
             return wanted == null ? null : indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
         }
 
         private static bool IsOther(int category) => category >= 8000 && category < 9000;
 
-        private static AppSyncAction PlanIndexer(AppSyncApp app, AppSyncLocalIndexer indexer,
-                                                 IReadOnlyCollection<RemoteMatch> matches, string apiKeyHash)
+        private static AppSyncAction PlanIndexer(AppSyncApp app, AppSyncCategories defaults,
+                                                 AppSyncLocalIndexer indexer, IReadOnlyCollection<RemoteMatch> matches, string apiKeyHash)
         {
-            var categories = GetAppCategories(app, indexer.Categories);
+            var categories = GetAppCategories(app, defaults, indexer.Categories);
             if (categories.Count == 0)
                 return null;
 
@@ -103,7 +106,7 @@ namespace Jackett.Common.Services.AppSync
                 OwnedName = name,
                 BaseUrl = $"{GetIndexersUrl(app)}{indexer.Id}/results/torznab/",
                 Categories = categories,
-                AnimeCategories = GetAnimeCategories(app, indexer.Categories)
+                AnimeCategories = GetAnimeCategories(app, defaults, indexer.Categories)
             };
 
             if (matches.Count == 0)

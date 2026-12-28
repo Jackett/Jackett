@@ -27,13 +27,13 @@ namespace Jackett.Test.Common.Services.AppSync
         private const string NewUrl = "http://jackett:9117/api/v2.0/indexers/foo/results/torznab/";
 
         private FakeHandler _handler;
-        private ArrClient _client;
+        private IArrClient _client;
 
         [SetUp]
         public void SetUp()
         {
             _handler = new FakeHandler();
-            _client = new ArrClient(_handler, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+            _client = Client(AppSyncAppType.Sonarr);
         }
 
         [TestCase(AppSyncAppType.Sonarr, "http://app:8989", "http://app:8989/api/v3/system/status")]
@@ -44,11 +44,41 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _handler.Reply(HttpStatusCode.OK, $"{{\"appName\":\"{type}\"}}");
 
-            await _client.TestConnectionAsync(Connection(type, url));
+            await Client(type).TestConnectionAsync(Connection(url));
 
             var request = _handler.Requests.Single();
             Assert.AreEqual("GET " + expected, request.Line);
             Assert.AreEqual(AppKey, request.ApiKey);
+        }
+
+        [TestCase("{\"current\":\"v3\",\"deprecated\":[]}")]
+        [TestCase("{\"current\":\"v5\",\"deprecated\":[\"v3\"]}")]
+        [TestCase("{}")]
+        [TestCase("<html></html>")]
+        [TestCase(null)]
+        public async Task ChoosesTheApiVersionOnceAsync(string info)
+        {
+            _handler.ApiInfo = info;
+            _handler.Reply(HttpStatusCode.OK, "[]");
+            _handler.Reply(HttpStatusCode.OK, "[]");
+            var connection = Connection();
+
+            await _client.GetIndexersAsync(connection);
+            await _client.GetIndexersAsync(connection);
+
+            Assert.AreEqual("v3", connection.ApiVersion);
+            Assert.AreEqual(1, _handler.ApiInfoRequests);
+            Assert.IsTrue(_handler.Requests.All(r => r.Line == "GET http://sonarr:8989/api/v3/indexer"));
+        }
+
+        [Test]
+        public void RejectsUnknownApiVersion()
+        {
+            _handler.ApiInfo = "{\"current\":\"v6\",\"deprecated\":[\"v5\"]}";
+
+            AssertError("Expected Sonarr with API v3, but the app has API v6. Check the app type and version",
+                        () => _client.GetIndexersAsync(Connection()));
+            Assert.IsEmpty(_handler.Requests);
         }
 
         [Test]
@@ -67,7 +97,7 @@ namespace Jackett.Test.Common.Services.AppSync
         public void RejectsInvalidUrl(string url)
         {
             AssertError("The Sonarr URL must start with http:// or https://",
-                        () => _client.TestConnectionAsync(Connection(url: url)));
+                        () => _client.TestConnectionAsync(Connection(url)));
             Assert.IsEmpty(_handler.Requests);
         }
 
@@ -152,8 +182,30 @@ namespace Jackett.Test.Common.Services.AppSync
             AssertWantedFields(body);
             Assert.AreEqual("Foo (Jackett)", (string)body["name"]);
             Assert.AreEqual(30, (int)body["priority"]);
+            Assert.AreEqual(4, (int)body["downloadClientId"]);
             Assert.IsFalse((bool)body["enableRss"]);
             Assert.AreEqual(3, (int)Field(body, "minimumSeeders"));
+        }
+
+        [TestCase(AppSyncAppType.Radarr, "v3")]
+        [TestCase(AppSyncAppType.Lidarr, "v1")]
+        public async Task OnlySonarrHasAnimeCategoriesAsync(AppSyncAppType type, string version)
+        {
+            _handler.ApiInfo = $"{{\"current\":\"{version}\",\"deprecated\":[]}}";
+            var current = Indexer(7, OldUrl, 2000);
+            ((JArray)current["fields"]).Single(f => (string)f["name"] == "animeCategories").Remove();
+            _handler.Reply(HttpStatusCode.OK, current);
+            _handler.Reply(HttpStatusCode.Accepted, "");
+            var action = Action(7);
+            action.AnimeCategories = null;
+
+            await Client(type).UpdateIndexerAsync(Connection("http://app"), action, JackettKey);
+
+            Assert.AreEqual($"PUT http://app/api/{version}/indexer/7?forceSave=true", _handler.Requests[1].Line);
+            var body = JObject.Parse(_handler.Requests[1].Body);
+            Assert.AreEqual(NewUrl, (string)Field(body, "baseUrl"));
+            Assert.AreEqual(4, (int)body["downloadClientId"]);
+            Assert.IsFalse(body["fields"].Any(f => (string)f["name"] == "animeCategories"));
         }
 
         [Test]
@@ -246,7 +298,7 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public void ExplainsTimeout()
         {
-            _client = new ArrClient(_handler, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
+            _client = new SonarrClient(_handler, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
             _handler.ReplyNever();
 
             AssertError("Sonarr did not respond within 1 seconds", () => _client.GetIndexersAsync(Connection()));
@@ -283,9 +335,11 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             // same registration as JackettModule
             var builder = new ContainerBuilder();
-            builder.RegisterType<ArrClient>().AsImplementedInterfaces().SingleInstance();
+            builder.RegisterAssemblyTypes(typeof(ArrClientBase).Assembly).AssignableTo<IArrClient>()
+                   .AsImplementedInterfaces().SingleInstance();
             using (var container = builder.Build())
-                Assert.IsInstanceOf<ArrClient>(container.Resolve<IArrClient>());
+                Assert.That(container.Resolve<IEnumerable<IArrClient>>().Select(c => c.Type),
+                            Is.EquivalentTo(Enum.GetValues(typeof(AppSyncAppType))));
         }
 
         private static void AssertError(string expected, Func<Task> action) =>
@@ -303,10 +357,21 @@ namespace Jackett.Test.Common.Services.AppSync
         private static JToken Field(JObject indexer, string name) =>
             indexer["fields"].Single(f => (string)f["name"] == name)["value"];
 
-        private static ArrConnection Connection(AppSyncAppType type = AppSyncAppType.Sonarr, string url = "http://sonarr:8989") =>
+        private IArrClient Client(AppSyncAppType type)
+        {
+            var timeout = TimeSpan.FromSeconds(30);
+            return type switch
+            {
+                AppSyncAppType.Sonarr => new SonarrClient(_handler, timeout, timeout),
+                AppSyncAppType.Radarr => new RadarrClient(_handler, timeout, timeout),
+                AppSyncAppType.Lidarr => new LidarrClient(_handler, timeout, timeout),
+                _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
+            };
+        }
+
+        private static ArrConnection Connection(string url = "http://sonarr:8989") =>
             new ArrConnection
             {
-                Type = type,
                 Url = url,
                 ApiKey = AppKey
             };
@@ -330,6 +395,7 @@ namespace Jackett.Test.Common.Services.AppSync
                 ["name"] = "Foo (Jackett)",
                 ["implementation"] = "Torznab",
                 ["priority"] = 30,
+                ["downloadClientId"] = 4,
                 ["enableRss"] = false,
                 ["added"] = "2026-01-02T03:04:05Z",
                 ["fields"] = new JArray(
@@ -357,6 +423,10 @@ namespace Jackett.Test.Common.Services.AppSync
                 new Queue<Func<CancellationToken, Task<HttpResponseMessage>>>();
 
             public List<FakeRequest> Requests { get; } = new List<FakeRequest>();
+            public int ApiInfoRequests { get; private set; }
+
+            // Null if the app is too old to have it
+            public string ApiInfo { get; set; } = "{}";
 
             public void Reply(Func<CancellationToken, Task<HttpResponseMessage>> reply) => _replies.Enqueue(reply);
 
@@ -375,6 +445,15 @@ namespace Jackett.Test.Common.Services.AppSync
             protected override async Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request, CancellationToken cancellationToken)
             {
+                if (request.RequestUri.AbsolutePath.EndsWith("/api"))
+                {
+                    ApiInfoRequests++;
+                    return new HttpResponseMessage(ApiInfo == null ? HttpStatusCode.NotFound : HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(ApiInfo ?? "{\"message\":\"NotFound\"}")
+                    };
+                }
+
                 Requests.Add(new FakeRequest
                 {
                     Line = $"{request.Method} {request.RequestUri}",

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Jackett.Common.Models.Config;
 using Jackett.Common.Services.AppSync;
 using Newtonsoft.Json.Linq;
 
@@ -8,6 +9,10 @@ namespace Jackett.Common.Services.Interfaces
 {
     public interface IArrClient
     {
+        AppSyncAppType Type { get; }
+
+        AppSyncCategories Categories { get; }
+
         Task TestConnectionAsync(ArrConnection connection, CancellationToken cancellationToken = default);
 
         Task<List<AppSyncRemoteIndexer>> GetIndexersAsync(ArrConnection connection,

@@ -52,7 +52,8 @@ namespace Jackett.Server.Controllers
         public List<AppSyncAppResponse> Apps() => _appSyncService.GetApps();
 
         [HttpGet("categories")]
-        public IReadOnlyDictionary<AppSyncAppType, AppSyncCategories> Categories() => AppSyncCategories.ByApp;
+        public IReadOnlyDictionary<AppSyncAppType, AppSyncCategories> Categories() =>
+            _appSyncService.GetCategories();
 
         [HttpPost]
         public async Task<AppSyncAppResponse> AddAsync([FromBody] AppSyncAppRequest request) =>

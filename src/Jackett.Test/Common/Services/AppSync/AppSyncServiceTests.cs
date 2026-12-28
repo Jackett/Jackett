@@ -44,7 +44,7 @@ namespace Jackett.Test.Common.Services.AppSync
         [SetUp]
         public void SetUp()
         {
-            _arr = new FakeArrClient();
+            _arr = new FakeArrClient(new SonarrClient());
             _indexers = new FakeIndexerManager();
             _configuration = new FakeConfigurationService();
             _serverConfig = new ServerConfig(new RuntimeSettings()) { APIKey = JackettKey };
@@ -694,7 +694,8 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         private AppSyncService CreateService(TimeSpan delay) =>
-            new AppSyncService(_arr, _indexers, _indexers, _configuration, new FakeProtectionService(), _serverConfig,
+            new AppSyncService(new[] { _arr, new FakeArrClient(new RadarrClient()), new FakeArrClient(new LidarrClient()) },
+                               _indexers, _indexers, _configuration, new FakeProtectionService(), _serverConfig,
                                _logFactory.GetLogger("test"), delay);
 
         private void AssertInvalid(Action<AppSyncAppRequest> change)
@@ -721,6 +722,14 @@ namespace Jackett.Test.Common.Services.AppSync
 
         private class FakeArrClient : IArrClient
         {
+            public FakeArrClient(IArrClient realClient)
+            {
+                Type = realClient.Type;
+                Categories = realClient.Categories;
+            }
+
+            public AppSyncAppType Type { get; }
+            public AppSyncCategories Categories { get; }
             public List<AppSyncRemoteIndexer> Remotes { get; } = new List<AppSyncRemoteIndexer>();
             public Func<ArrConnection, Task> OnTest { get; set; }
             public Func<ArrConnection, Task> OnRead { get; set; }
