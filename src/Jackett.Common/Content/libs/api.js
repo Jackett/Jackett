@@ -111,8 +111,8 @@ var api = {
 	    return this.sendAppRequest('PUT', appId, app, callback);
 	},
 
-	deleteApp: function(appId, callback) {
-	    return this.sendAppRequest('DELETE', appId, null, callback);
+	deleteApp: function(appId, removeIndexers, callback) {
+	    return this.sendAppRequest('DELETE', appId + (removeIndexers ? "?removeIndexers=true" : ""), null, callback);
 	},
 
 	testApp: function(appId, app, callback) {

@@ -56,9 +56,13 @@ namespace Jackett.Server.Controllers
         public AppSyncAppResponse Update(string id, [FromBody] AppSyncAppRequest request) =>
             _appSyncService.UpdateApp(id, request);
 
+        /// <param name="id">App to delete</param>
+        /// <param name="removeIndexers">Also delete its indexers from the app. If it fails, the app is not deleted</param>
         [HttpDelete("{id}")]
-        public IActionResult Delete(string id)
+        public async Task<IActionResult> DeleteAsync(string id, [FromQuery] bool removeIndexers = false)
         {
+            if (removeIndexers)
+                await _appSyncService.RemoveIndexersAsync(id);
             _appSyncService.DeleteApp(id);
             return NoContent();
         }

@@ -399,6 +399,48 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task RemovesOnlyTheIndexersManagedByJackettAsync()
+        {
+            _indexers.Add("a", 5000);
+            _indexers.Add("b", 5000);
+            var mine = _arr.AddRemote("Mine", "http://other:9117/api/v2.0/indexers/a/results/torznab/");
+            mine.Id = 50;
+            var id = await AddEnabledAppAsync(Request());
+            await _service.SyncAsync(id);
+            Assert.AreEqual(2, _arr.Remotes.Count);
+
+            // the indexer that fails is still managed, so it can be tried again
+            _arr.OnWrite = _ => throw new ArrException("Failed " + AppKey);
+            var error = Assert.ThrowsAsync<ArrException>(() => _service.RemoveIndexersAsync(id));
+            StringAssert.StartsWith("b (Jackett): Failed", error.Message);
+            StringAssert.DoesNotContain(AppKey, error.Message);
+            Assert.IsFalse(_service.GetApps().Single().Enabled);
+            Assert.AreEqual(1, SavedApp().OwnedIndexers.Count);
+
+            _arr.OnWrite = null;
+            await _service.RemoveIndexersAsync(id);
+            Assert.AreSame(mine, _arr.Remotes.Single());
+            Assert.IsEmpty(SavedApp().OwnedIndexers);
+        }
+
+        [Test]
+        public async Task DoesNotRemoveIndexersDuringTheSyncOfTheAppAsync()
+        {
+            _indexers.Add("a", 5000);
+            var id = await AddEnabledAppAsync(Request());
+            _arr.OnWrite = _ =>
+            {
+                Assert.ThrowsAsync<ArgumentException>(() => _service.RemoveIndexersAsync(id));
+                return Task.CompletedTask;
+            };
+
+            await _service.SyncAsync(id);
+
+            Assert.IsNull(LastResult().Indexers.Single().Error);
+            Assert.IsTrue(_service.GetApps().Single().Enabled);
+        }
+
+        [Test]
         public async Task RequestsDuringASyncShareOnlyOneMoreAsync()
         {
             _indexers.Add("foo", 5000);

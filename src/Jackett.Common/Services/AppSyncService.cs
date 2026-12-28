@@ -131,6 +131,55 @@ namespace Jackett.Common.Services
             return response;
         }
 
+        public async Task RemoveIndexersAsync(string id)
+        {
+            AppSyncApp app;
+            lock (_stateLock)
+            {
+                // the app could finish adding an indexer after its request is cancelled
+                if (_runningId == id)
+                    throw new ArgumentException("The app is being synchronized. Try again when it finishes");
+
+                GetApp(id).Enabled = false;
+                Save();
+                app = GetSnapshot(id);
+            }
+
+            var connection = GetConnection(app);
+            string error = null;
+            var failed = 0;
+            try
+            {
+                app.ExcludedIndexers = _indexerManagerService.GetAllIndexers().Select(i => i.Id).ToList();
+                var plan = await BuildPlanAsync(app, connection, null, _shutdown.Token).ConfigureAwait(false);
+                foreach (var action in plan.Actions.Where(a => a.Type == AppSyncActionType.Delete))
+                {
+                    try
+                    {
+                        await _arrClient.DeleteIndexerAsync(connection, action, _shutdown.Token).ConfigureAwait(false);
+                        UpdateApp(app, current => current.OwnedIndexers.RemoveAll(r => r.RemoteId == action.RemoteId));
+                        _logger.Info($"App sync: {app.Name}: {action.Type} {action.Name}");
+                    }
+                    catch (ArrException e)
+                    {
+                        failed++;
+                        error ??= $"{action.Name}: {e.Message}";
+                    }
+                }
+            }
+            catch (ArrException e)
+            {
+                error = e.Message;
+            }
+
+            if (error == null)
+                return;
+
+            error = Cleanse(error, connection.ApiKey);
+            _logger.Error($"App sync: {app.Name}: Unable to remove the indexers: {error}");
+            throw new ArrException(failed > 1 ? $"{failed} indexers could not be removed. {error}" : error);
+        }
+
         public void DeleteApp(string id)
         {
             lock (_stateLock)

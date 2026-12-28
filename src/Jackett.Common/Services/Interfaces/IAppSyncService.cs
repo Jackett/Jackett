@@ -22,6 +22,11 @@ namespace Jackett.Common.Services.Interfaces
         /// <summary>Updates an app, stops its running sync, and requests a new one if it is enabled</summary>
         AppSyncAppResponse UpdateApp(string id, AppSyncAppRequest request);
 
+        /// <summary>
+        /// Deletes from the app the indexers managed by Jackett. The app is disabled first, so they are not added again
+        /// </summary>
+        Task RemoveIndexersAsync(string id);
+
         /// <summary>Forgets the app. Its indexers are not deleted</summary>
         void DeleteApp(string id);
 

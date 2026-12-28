@@ -1540,10 +1540,7 @@ function displayApps() {
         displayAppResults(app, app.LastResult, false);
     });
     onClick(".app-button-edit", displayAppSetup);
-    onClick(".app-button-delete", function (app) {
-        if (confirm("Delete " + app.Name + " from Jackett?\n\nThe indexers already added to the app are kept, but Jackett will no longer update them."))
-            api.deleteApp(app.Id).fail(notifyAppError).always(watchApps);
-    });
+    onClick(".app-button-delete", displayAppDelete);
 
     $("#apps").empty().append(appsTable);
     $("#jackett-sync-apps").prop("disabled", !apps.some(a => a.Enabled && !a.IsSyncing));
@@ -1583,6 +1580,28 @@ function previewApp(app, button) {
         if (button)
             button.prop("disabled", false);
     });
+}
+
+function displayAppDelete(app) {
+    var deleteTemplate = Handlebars.compile($("#app-delete-modal").html());
+    var dialog = $(deleteTemplate({ name: app.Name }));
+    var button = dialog.find(".app-delete-confirm");
+
+    button.click(function () {
+        button.prop("disabled", true).find(".glyphicon").addClass("spinner");
+        dialog.find(".app-setup-message").hide();
+        api.deleteApp(app.Id, dialog.find("#app-remove-indexers").is(":checked"), function () {
+            dialog.modal("hide");
+        }).fail(function (xhr) {
+            dialog.find(".app-setup-message").text("The app was not deleted. " + getAppError(xhr)).show();
+        }).always(function () {
+            button.prop("disabled", false).find(".glyphicon").removeClass("spinner");
+            watchApps();
+        });
+    });
+
+    $("#modals").html(dialog);
+    dialog.modal("show");
 }
 
 function displayAppResults(app, result, isPreview) {

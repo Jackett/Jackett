@@ -927,6 +927,32 @@
         </div>
     </script>
 
+    <script id="app-delete-modal" type="text/x-handlebars-template">
+        <div class="modal fade" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                        <h4 class="modal-title">Delete {{name}} from Jackett?</h4>
+                    </div>
+                    <div class="modal-body">
+                        <div class="checkbox">
+                            <label><input id="app-remove-indexers" type="checkbox"> Also remove its indexers from the app</label>
+                        </div>
+                        <p class="help-block">Only the ones managed by Jackett. Otherwise they are kept in the app, but Jackett no longer updates them.</p>
+                        <div class="app-setup-message alert alert-danger" role="alert" style="display: none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-danger app-delete-confirm">
+                            <span class="glyphicon glyphicon-trash" aria-hidden="true"></span> Delete
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </script>
+
     <script id="app-results-modal" type="text/x-handlebars-template">
         <div class="modal fade" tabindex="-1" role="dialog" aria-hidden="true">
             <div class="modal-dialog modal-lg">
@@ -995,7 +1021,7 @@
         <span class="fa fa-search"></span>
     </script>
 
-    <script type="text/javascript" src="../libs/api.js?changed=20261228001"></script>
-    <script type="text/javascript" src="../custom.js?changed=20261228001"></script>
+    <script type="text/javascript" src="../libs/api.js?changed=20261228002"></script>
+    <script type="text/javascript" src="../custom.js?changed=20261228002"></script>
 </body>
 </html>
