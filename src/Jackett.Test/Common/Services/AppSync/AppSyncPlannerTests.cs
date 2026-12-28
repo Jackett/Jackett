@@ -359,6 +359,24 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public void DoesNotTakeIndexersOfAnotherJackettWhenOwnershipNeedsConfirmation()
+        {
+            var record = Owned("foo", 7);
+            record.NeedsConfirmation = true;
+            var locals = new[] { Local("foo", 5000) };
+            var remote = Remote(7, "foo", 5000);
+            remote.BaseUrl = "http://another:9117/api/v2.0/indexers/foo/results/torznab/";
+
+            var plan = Build(App(record), locals, remote);
+            AssertAction(plan.Actions.Single(), AppSyncActionType.AlreadyExists, "foo", 7);
+            Assert.AreSame(record, plan.StaleRecords.Single());
+
+            // the address of this Jackett before changing it
+            record.BaseUrl = remote.BaseUrl;
+            AssertAction(Build(App(record), locals, remote).Actions.Single(), AppSyncActionType.Update, "foo", 7);
+        }
+
+        [Test]
         public void ManagesRecordedIndexerWhenThereAreDuplicates()
         {
             var manual = Remote(1, "foo", 5000);

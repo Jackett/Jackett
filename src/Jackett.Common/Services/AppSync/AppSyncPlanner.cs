@@ -181,7 +181,7 @@ namespace Jackett.Common.Services.AppSync
                 // The user may have edited the remote indexer, or the app may have reused its ID
                 if (matches.TryGetValue(record.RemoteId, out var match) &&
                     string.Equals(match.IndexerId, ResolveId(record.IndexerId, currentIds), StringComparison.OrdinalIgnoreCase) &&
-                    (!record.NeedsConfirmation || match.Remote.Name == record.Name || HasDefaultSuffix(match.Remote)))
+                    (!record.NeedsConfirmation || IsConfirmed(app, record, match.Remote)))
                 {
                     match.Record = record;
                     match.IsOwned = true;
@@ -194,6 +194,11 @@ namespace Jackett.Common.Services.AppSync
 
             return matches.Values.ToLookup(m => m.IndexerId, StringComparer.OrdinalIgnoreCase);
         }
+
+        private static bool IsConfirmed(AppSyncApp app, AppSyncOwnedIndexer record, AppSyncRemoteIndexer remote) =>
+            (remote.Name == record.Name || HasDefaultSuffix(remote)) &&
+            (string.Equals(remote.BaseUrl.TrimEnd('/'), record.BaseUrl?.TrimEnd('/'), StringComparison.OrdinalIgnoreCase) ||
+             remote.BaseUrl.StartsWith(GetIndexersUrl(app), StringComparison.OrdinalIgnoreCase));
 
         // Indexers created by the external sync script are recognized by their name and by pointing to this Jackett.
         // A custom suffix could be any word, so with it the whole name has to match.

@@ -55,11 +55,14 @@ namespace Jackett.Common.Models.Config
         // Last name set by Jackett. If the remote one is different, the user renamed it
         public string Name { get; set; }
 
+        // Last address set by Jackett. Null in the records saved before this field existed
+        public string BaseUrl { get; set; }
+
         // Hash of the last Jackett API key sent. Stored per indexer so a failed update is retried in the next sync
         public string ApiKeyHash { get; set; }
 
         // Set when the URL of the app changes. It could be a different instance, where the same remote ID may belong
-        // to an indexer of the user, so the name has to be checked too
+        // to an indexer of the user or of another Jackett, so the name and the address have to be checked too
         public bool NeedsConfirmation { get; set; }
     }
 }

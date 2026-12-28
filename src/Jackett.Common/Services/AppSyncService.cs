@@ -530,6 +530,7 @@ namespace Jackett.Common.Services
                     IndexerId = action.IndexerId,
                     RemoteId = remoteId,
                     Name = action.OwnedName,
+                    BaseUrl = action.BaseUrl,
                     ApiKeyHash = apiKeyHash
                 });
             });
@@ -679,6 +680,7 @@ namespace Jackett.Common.Services
                     IndexerId = r.IndexerId,
                     RemoteId = r.RemoteId,
                     Name = r.Name,
+                    BaseUrl = r.BaseUrl,
                     ApiKeyHash = r.ApiKeyHash,
                     NeedsConfirmation = r.NeedsConfirmation
                 }).ToList()
