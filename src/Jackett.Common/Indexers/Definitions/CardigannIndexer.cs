@@ -25,6 +25,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NLog;
+using YamlDotNet.Core.Tokens;
 using static Jackett.Common.Models.IndexerConfig.ConfigurationData;
 
 namespace Jackett.Common.Indexers.Definitions
@@ -1265,6 +1266,20 @@ namespace Jackett.Common.Indexers.Definitions
                         var validList = argsList.ToList();
                         var validIntersect = validList.Intersect(Data.ToLower().Split(delimiters, System.StringSplitOptions.RemoveEmptyEntries)).ToList();
                         Data = string.Join(",", validIntersect);
+                        break;
+                    case "subtract":
+                        var minuend_string = (string)Filter.Args[0];
+                        minuend_string = applyGoTemplateText(minuend_string, variables);
+                        var subtrahend_string = (string)Filter.Args[1];
+                        subtrahend_string = applyGoTemplateText(subtrahend_string, variables);
+                        var minuend = minuend_string != null && ParseUtil.TryCoerceLong(minuend_string, out var minuend_value)
+                            ? minuend_value
+                            : 0;
+                        var subtrahend = subtrahend_string != null && ParseUtil.TryCoerceLong(subtrahend_string, out var subtrahend_value)
+                            ? subtrahend_value
+                            : 0;
+                        var difference = minuend - subtrahend;
+                        Data = difference >= 0 ? difference.ToString() : "0";
                         break;
                     default:
                         break;

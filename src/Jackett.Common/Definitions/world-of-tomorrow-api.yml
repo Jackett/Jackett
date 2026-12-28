@@ -151,9 +151,14 @@ search:
     seeders:
       selector: "[name=seeders]"
       attribute: value
-    leechers:
+    _peers:
       selector: "[name=peers]"
       attribute: value
+    leechers:
+      text: 0
+      filters:
+        - name: subtract
+          args: ["{{ .Result._peers }}", "{{ .Result.seeders }}"]
     grabs:
       selector: "[name=grabs]"
       attribute: value

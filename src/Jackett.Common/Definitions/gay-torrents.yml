@@ -157,8 +157,13 @@ search:
       selector: li.Torrent-List-Size, li.TorrentList3
     seeders:
       selector: li.Torrent-List-Seeds, li.TorrentList6
-    leechers:
+    _peers:
       selector: li.Torrent-List-Peers, li.TorrentList7
+    leechers:
+      text: 0
+      filters:
+        - name: subtract
+          args: ["{{ .Result._peers }}", "{{ .Result.seeders }}"]
     date:
       selector: li.Torrent-List-Date, li.TorrentList8
       filters:
