@@ -40,6 +40,9 @@ search:
     action: suggest
     q: "{{ if .Keywords }}{{ .Keywords }}{{ else }}game{{ end }}"
 
+  headers:
+    Referer: ["{{ .Config.sitelink }}"]
+
   rows:
     selector: items
 
