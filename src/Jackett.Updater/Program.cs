@@ -616,6 +616,7 @@ namespace Jackett.Updater
                 "Definitions/megamixtracker.yml",
                 "Definitions/memphis.yml",
                 "Definitions/mendigosdaweb.yml",
+                "Definitions/mesevilag.yml",
                 "Definitions/metal-iplay-ro.yml", // renamed to romanianmetaltorrents
                 "Definitions/metalwrks.yml",
                 "Definitions/microbit.yml",
