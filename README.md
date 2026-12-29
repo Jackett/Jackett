@@ -323,7 +323,6 @@ Prior versions of Jackett are no longer supported.
  * CapybaraBR
  * Carpathians
  * CarPT
- * Cathode-Ray.Tube (CRT)
  * CeskeForum
  * CGPeers [![(invite needed)][inviteneeded]](#)
  * CHDBits [![(invite needed)][inviteneeded]](#)
