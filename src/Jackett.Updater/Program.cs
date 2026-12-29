@@ -241,6 +241,7 @@ namespace Jackett.Updater
             // delete old files
             var oldFiles = new string[] {
                 "Definitions/01torrent.yml",
+                "Definitions/0dayfiles-api.yml",
                 "Definitions/24rolika.yml",
                 "Definitions/2fast4you.yml",
                 "Definitions/2xfree.yml",
