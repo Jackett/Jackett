@@ -52,8 +52,9 @@ settings:
     label: Password
 
 login:
-  path: takelogin.php
-  method: post
+  path: login.php
+  method: form
+  form: form[action="/takelogin.php"]
   inputs:
     username: "{{ .Config.username }}"
     password: "{{ .Config.password }}"
@@ -64,7 +65,7 @@ login:
     selector: a[href$="/logout.php"]
 
 search:
-  # https://best-torrents.com/szukaj.php?search=%25&cat=774&full_name=no
+  # https://best-torrents.com/szukaj.php?search=PL&cat=774&full_name=no
   paths:
     - path: szukaj.php
   inputs:
@@ -72,7 +73,7 @@ search:
     cat: 0
     # no, 0 Standard mode, 1 Initial mode, 2 Full Phrase mode, 3 Final mode
     full_name: no
-    search: "{{ if .Keywords }}{{ .Keywords }}{{ else }}%{{ end }}"
+    search: "{{ if .Keywords }}{{ .Keywords }}{{ else }}PL{{ end }}"
 
   rows:
     selector: div#torrents_browse-standard-all
@@ -84,6 +85,7 @@ search:
       filters:
         - name: regexp
           args: kategorii/(.+?)/gatunku
+        - name: urldecode
     title:
       selector: div#torrents_browse-standard-torrent-name a
     details:
