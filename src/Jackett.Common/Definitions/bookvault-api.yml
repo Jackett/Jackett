@@ -13,6 +13,8 @@ caps:
     - {id: 1, cat: Books/EBook, desc: "E-books"}
     - {id: 2, cat: Audio/Audiobook, desc: "Audiobooks"}
     - {id: 3, cat: Books/Comics, desc: "Comics & Graphic Novels"}
+    - {id: 4, cat: Books/Technical, desc: "Scientific Articles"}
+    - {id: 5, cat: Books/Mags, desc: "Magazines"}
 
   modes:
     search: [q]
