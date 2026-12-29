@@ -284,6 +284,7 @@ namespace Jackett.Updater
                 "Definitions/anitoons.yml",
                 "Definitions/aox.yml",
                 "Definitions/apollo.yml", // migrated to C# gazelle base tracker
+                "Definitions/arabscene.yml",
                 "Definitions/arabtorrents-com.yml",
                 "Definitions/archetorrent.yml",
                 "Definitions/arenabg.yml",
