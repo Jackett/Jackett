@@ -234,20 +234,25 @@ settings:
 
 login:
   path: login.php
-  method: post
+  method: form
+  form: form[action="/login.php"]
   inputs:
     "login_username": "{{ .Config.username }}"
     "login_password": "{{ .Config.password }}"
-    autologin: 1
-    login: "Log in"
-    redirect: "/"
+    login: 1
+    redirect: "/index.php"
+  selectorinputs:
+    csrf:
+      selector: input[name="csrf"]
+      attribute: value
+    an2_password_proof:
+      selector: input[name="an2_password_proof"]
+      attribute: value
   error:
-    - selector: table.error
-      message:
-        selector: table.error tr td div.msg
+    - selector: p.alert
   test:
     path: /
-    selector: li a[href^="./login.php?logout=1"]
+    selector: a[href^="./login.php?logout=1"]
 
 search:
   paths:
