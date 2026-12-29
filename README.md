@@ -684,7 +684,6 @@ Prior versions of Jackett are no longer supported.
  * Zenith [![(invite needed)][inviteneeded]](#)
  * ZmPT (织梦)
  * ZooToons [![(invite needed)][inviteneeded]](#)
- * ZRPT (自然) [![(invite needed)][inviteneeded]](#)
  * ZXX CLUB
 </details>
 

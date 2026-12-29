@@ -992,6 +992,7 @@ namespace Jackett.Updater
                 "Definitions/zktorrent.yml",
                 "Definitions/zomb.yml",
                 "Definitions/zooqle.yml"
+                "Definitions/zrpt.yml"
             };
 
             foreach (var oldFile in oldFiles)
