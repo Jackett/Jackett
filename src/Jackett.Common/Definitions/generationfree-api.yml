@@ -234,7 +234,7 @@ search:
         50%: 0.5
         75%: 0.25
         100%: 0 # freeleech
-        "*": 0 # catch errors
+        "*": 1 # catch errors
     downloadvolumefactor:
       text: "{{ if .Result._featured }}0{{ else }}{{ .Result.downloadvolumefactor_freeleech }}{{ end }}"
     uploadvolumefactor_double_upload:
