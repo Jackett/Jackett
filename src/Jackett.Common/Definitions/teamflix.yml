@@ -26,6 +26,7 @@ caps:
     - {id: 6, cat: Audio, desc: "Musique"}
     - {id: 15, cat: Console/Other, desc: "Emulateur"}
     - {id: 16, cat: TV/Sport, desc: "Sports"}
+    - {id: 17, cat: Audio/Audiobook, desc: "audiobook"}
 
   modes:
     search: [q]
