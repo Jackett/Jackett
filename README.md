@@ -402,7 +402,6 @@ Prior versions of Jackett are no longer supported.
  * HD-Only (HDO)
  * HD-Space (HDS)
  * HD-Torrents (HDT)
- * HD-UNiT3D
  * HDArea (HDA)
  * HDBits [![(invite needed)][inviteneeded]](#)
  * HDChina (HDWing) [![(invite needed)][inviteneeded]](#)
