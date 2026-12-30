@@ -121,7 +121,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             var action = Build(App(), new[] { Local("foo", 5000) }, remote).Actions.Single();
             Assert.AreEqual(AppSyncActionType.AlreadyExists, action.Type);
-            Assert.AreEqual(7, action.RemoteId);
+            Assert.AreEqual("7", action.RemoteId);
 
             var app = App();
             app.ExcludedIndexers.Add("foo");
@@ -407,14 +407,14 @@ namespace Jackett.Test.Common.Services.AppSync
             StringAssert.Contains("\"Sonarr\"", json);
             Assert.AreEqual(AppSyncAppType.Sonarr, app.Type);
             Assert.AreEqual(new[] { "bar" }, app.ExcludedIndexers);
-            Assert.AreEqual(7, app.OwnedIndexers.Single().RemoteId);
+            Assert.AreEqual("7", app.OwnedIndexers.Single().RemoteId);
         }
 
         private static void AssertAction(AppSyncAction action, AppSyncActionType type, string indexerId, int remoteId)
         {
             Assert.AreEqual(type, action.Type);
             Assert.AreEqual(indexerId, action.IndexerId);
-            Assert.AreEqual(remoteId, action.RemoteId);
+            Assert.AreEqual(remoteId.ToString(), action.RemoteId);
         }
 
         private static void AssertAll(AppSyncActionType type, AppSyncPlan plan)
@@ -428,7 +428,7 @@ namespace Jackett.Test.Common.Services.AppSync
             AppSyncPlanner.BuildPlan(app, Defaults(app.Type), loaded, remotes, KeyHash);
 
         private static AppSyncCategories Defaults(AppSyncAppType type) =>
-            new IArrClient[] { new SonarrClient(), new RadarrClient(), new LidarrClient() }.Single(c => c.Type == type).Categories;
+            new IAppSyncClient[] { new SonarrClient(), new RadarrClient(), new LidarrClient() }.Single(c => c.Type == type).Categories;
 
         private static AppSyncApp App(params AppSyncOwnedIndexer[] owned) => App(AppSyncAppType.Sonarr, owned);
 
@@ -444,7 +444,7 @@ namespace Jackett.Test.Common.Services.AppSync
             new AppSyncOwnedIndexer
             {
                 IndexerId = indexerId,
-                RemoteId = remoteId,
+                RemoteId = remoteId.ToString(),
                 Name = Remote(remoteId, indexerId).Name,
                 ApiKeyHash = KeyHash
             };
@@ -461,7 +461,7 @@ namespace Jackett.Test.Common.Services.AppSync
         private static AppSyncRemoteIndexer Remote(int remoteId, string indexerId, params int[] categories) =>
             new AppSyncRemoteIndexer
             {
-                Id = remoteId,
+                Id = remoteId.ToString(),
                 Name = indexerId + " name (Jackett)",
                 BaseUrl = $"{JackettUrl}/api/v2.0/indexers/{indexerId}/results/torznab/",
                 Categories = categories.Where(c => c != 5070).ToList(),

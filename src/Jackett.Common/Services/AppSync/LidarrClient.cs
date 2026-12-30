@@ -6,7 +6,7 @@ using Jackett.Common.Models.Config;
 
 namespace Jackett.Common.Services.AppSync
 {
-    public class LidarrClient : ArrClientBase
+    public class LidarrClient : ServarrClientBase
     {
         public LidarrClient()
         {

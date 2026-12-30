@@ -6,7 +6,6 @@ namespace Jackett.Common.Services.AppSync
 {
     public class AppSyncCategories
     {
-        // The same ones that the app shows in its own settings
         public IReadOnlyCollection<TorznabCategory> AvailableCategories { get; set; }
 
         public IReadOnlyCollection<int> DefaultCategories { get; set; }

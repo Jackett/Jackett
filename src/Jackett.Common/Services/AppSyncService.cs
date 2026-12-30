@@ -12,7 +12,6 @@ using Jackett.Common.Models.DTO;
 using Jackett.Common.Services.AppSync;
 using Jackett.Common.Services.Interfaces;
 using Jackett.Common.Utils.Logging;
-using Newtonsoft.Json.Linq;
 using NLog;
 using ServerConfig = Jackett.Common.Models.Config.ServerConfig;
 
@@ -23,7 +22,6 @@ namespace Jackett.Common.Services
         private const string MissingJackettUrlMessage =
             "The Jackett URL is required, unless Base URL Override is set in the Jackett configuration";
 
-        // The errors of the apps are saved and shown in the dashboard
         private const int MaxErrorLength = 2000;
 
         private static readonly TimeSpan _DefaultRequestDelay = TimeSpan.FromSeconds(5);
@@ -32,7 +30,7 @@ namespace Jackett.Common.Services
         private static readonly TimeSpan _StartDelay = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan _SyncInterval = TimeSpan.FromHours(6);
 
-        private readonly IReadOnlyDictionary<AppSyncAppType, IArrClient> _arrClients;
+        private readonly IReadOnlyDictionary<AppSyncAppType, IAppSyncClient> _clients;
         private readonly IIndexerManagerService _indexerManagerService;
         private readonly IIndexerConfigurationService _indexerConfigurationService;
         private readonly IConfigurationService _configurationService;
@@ -59,21 +57,21 @@ namespace Jackett.Common.Services
         private CancellationTokenSource _runningCancellation;
         private AppSyncProgress _progress;
 
-        public AppSyncService(IEnumerable<IArrClient> arrClients, IIndexerManagerService indexerManagerService,
+        public AppSyncService(IEnumerable<IAppSyncClient> clients, IIndexerManagerService indexerManagerService,
                               IIndexerConfigurationService indexerConfigurationService,
                               IConfigurationService configurationService, IProtectionService protectionService,
                               ServerConfig serverConfig, Logger logger)
-            : this(arrClients, indexerManagerService, indexerConfigurationService, configurationService, protectionService,
+            : this(clients, indexerManagerService, indexerConfigurationService, configurationService, protectionService,
                    serverConfig, logger, _DefaultRequestDelay)
         {
         }
 
-        public AppSyncService(IEnumerable<IArrClient> arrClients, IIndexerManagerService indexerManagerService,
+        public AppSyncService(IEnumerable<IAppSyncClient> clients, IIndexerManagerService indexerManagerService,
                               IIndexerConfigurationService indexerConfigurationService,
                               IConfigurationService configurationService, IProtectionService protectionService,
                               ServerConfig serverConfig, Logger logger, TimeSpan requestDelay)
         {
-            _arrClients = arrClients.ToDictionary(c => c.Type);
+            _clients = clients.ToDictionary(c => c.Type);
             _indexerManagerService = indexerManagerService;
             _indexerConfigurationService = indexerConfigurationService;
             _configurationService = configurationService;
@@ -93,7 +91,7 @@ namespace Jackett.Common.Services
         }
 
         public IReadOnlyDictionary<AppSyncAppType, AppSyncCategories> GetCategories() =>
-            _arrClients.ToDictionary(c => c.Key, c => c.Value.Categories);
+            _clients.ToDictionary(c => c.Key, c => c.Value.Categories);
 
         public async Task<AppSyncAppResponse> AddAppAsync(AppSyncAppRequest request)
         {
@@ -166,14 +164,14 @@ namespace Jackett.Common.Services
                         await DeleteIndexerAsync(app, connection, action, _shutdown.Token).ConfigureAwait(false);
                         _logger.Info($"App sync: {app.Name}: {action.Type} {action.Name}");
                     }
-                    catch (ArrException e)
+                    catch (AppSyncException e)
                     {
                         failed++;
                         error ??= $"{action.Name}: {e.Message}";
                     }
                 }
             }
-            catch (ArrException e)
+            catch (AppSyncException e)
             {
                 error = e.Message;
             }
@@ -183,7 +181,7 @@ namespace Jackett.Common.Services
 
             error = Cleanse(error, connection.ApiKey);
             _logger.Error($"App sync: {app.Name}: Unable to remove the indexers: {error}");
-            throw new ArrException(failed > 1 ? $"{failed} indexers could not be removed. {error}" : error);
+            throw new AppSyncException(failed > 1 ? $"{failed} indexers could not be removed. {error}" : error);
         }
 
         public void DeleteApp(string id)
@@ -211,12 +209,12 @@ namespace Jackett.Common.Services
             if (string.IsNullOrEmpty(apiKey))
                 throw new ArgumentException("The API key is required");
 
-            var connection = new ArrConnection
+            var connection = new AppSyncConnection
             {
                 Url = NormalizeUrl(request.Url),
                 ApiKey = apiKey
             };
-            await CleanseErrorsAsync(connection, () => _arrClients[request.Type].TestConnectionAsync(connection, _shutdown.Token))
+            await CleanseErrorsAsync(connection, () => _clients[request.Type].TestConnectionAsync(connection, _shutdown.Token))
                 .ConfigureAwait(false);
         }
 
@@ -391,7 +389,7 @@ namespace Jackett.Common.Services
             }
 
             var result = new AppSyncRunResult();
-            ArrConnection connection = null;
+            AppSyncConnection connection = null;
             try
             {
                 connection = GetConnection(app);
@@ -422,7 +420,7 @@ namespace Jackett.Common.Services
             }
         }
 
-        private async Task RunActionsAsync(AppSyncApp app, ArrConnection connection, AppSyncRunResult result,
+        private async Task RunActionsAsync(AppSyncApp app, AppSyncConnection connection, AppSyncRunResult result,
                                            CancellationToken cancellationToken)
         {
             // the same key must be used for the hash and for the requests
@@ -430,7 +428,7 @@ namespace Jackett.Common.Services
             var apiKeyHash = HashApiKey(jackettApiKey);
             var plan = await BuildPlanAsync(app, connection, apiKeyHash, cancellationToken).ConfigureAwait(false);
 
-            var staleIds = new HashSet<int>(plan.StaleRecords.Select(r => r.RemoteId));
+            var staleIds = new HashSet<string>(plan.StaleRecords.Select(r => r.RemoteId));
             UpdateApp(app, current =>
             {
                 current.OwnedIndexers.RemoveAll(r => staleIds.Contains(r.RemoteId));
@@ -442,8 +440,7 @@ namespace Jackett.Common.Services
                 }
             });
 
-            var arrClient = _arrClients[app.Type];
-            JObject template = null;
+            var client = _clients[app.Type];
             var total = plan.Actions.Count(ChangesTheApp);
             var current = 0;
             foreach (var action in plan.Actions)
@@ -472,17 +469,16 @@ namespace Jackett.Common.Services
                     switch (action.Type)
                     {
                         case AppSyncActionType.Create:
-                            template ??= await arrClient.GetTemplateAsync(connection, cancellationToken).ConfigureAwait(false);
                             SetPendingIndexer(app, action, apiKeyHash);
-                            int remoteId;
+                            string remoteId;
                             try
                             {
-                                remoteId = await arrClient
-                                    .CreateIndexerAsync(connection, template, action, jackettApiKey, cancellationToken)
+                                remoteId = await client
+                                    .CreateIndexerAsync(connection, action, jackettApiKey, cancellationToken)
                                     .ConfigureAwait(false);
                             }
-                            catch (ArrException e) when (!e.MayHaveSucceeded &&
-                                                         app.PendingIndexers.All(r => r.IndexerId != action.IndexerId))
+                            catch (AppSyncException e) when (!e.MayHaveSucceeded &&
+                                                             app.PendingIndexers.All(r => r.IndexerId != action.IndexerId))
                             {
                                 // if there was an earlier attempt, that one could still finish
                                 UpdateApp(app, current => current.PendingIndexers.RemoveAll(r => r.IndexerId == action.IndexerId));
@@ -492,9 +488,9 @@ namespace Jackett.Common.Services
                             SetOwnedIndexer(app, remoteId, action, apiKeyHash);
                             break;
                         case AppSyncActionType.Update:
-                            await arrClient.UpdateIndexerAsync(connection, action, jackettApiKey, cancellationToken)
-                                           .ConfigureAwait(false);
-                            SetOwnedIndexer(app, action.RemoteId.Value, action, apiKeyHash);
+                            await client.UpdateIndexerAsync(connection, action, jackettApiKey, cancellationToken)
+                                        .ConfigureAwait(false);
+                            SetOwnedIndexer(app, action.RemoteId, action, apiKeyHash);
                             break;
                         case AppSyncActionType.Delete:
                             await DeleteIndexerAsync(app, connection, action, cancellationToken).ConfigureAwait(false);
@@ -516,11 +512,11 @@ namespace Jackett.Common.Services
             action.Type == AppSyncActionType.Update ||
             action.Type == AppSyncActionType.Delete;
 
-        private async Task<AppSyncPlan> BuildPlanAsync(AppSyncApp app, ArrConnection connection, string apiKeyHash,
+        private async Task<AppSyncPlan> BuildPlanAsync(AppSyncApp app, AppSyncConnection connection, string apiKeyHash,
                                                        CancellationToken cancellationToken)
         {
             if (app.JackettUrl == null)
-                throw new ArrException(MissingJackettUrlMessage);
+                throw new AppSyncException(MissingJackettUrlMessage);
 
             var loadedIndexers = _indexerManagerService.GetAllIndexers().Select(indexer => new AppSyncLocalIndexer
             {
@@ -534,22 +530,22 @@ namespace Jackett.Common.Services
                     : new List<int>()
             }).ToList();
             if (loadedIndexers.Count == 0)
-                throw new ArrException("No indexers are loaded in Jackett");
+                throw new AppSyncException("No indexers are loaded in Jackett");
 
-            var arrClient = _arrClients[app.Type];
-            var remoteIndexers = await arrClient.GetIndexersAsync(connection, cancellationToken).ConfigureAwait(false);
-            return AppSyncPlanner.BuildPlan(app, arrClient.Categories, loadedIndexers, remoteIndexers, apiKeyHash);
+            var client = _clients[app.Type];
+            var remoteIndexers = await client.GetIndexersAsync(connection, cancellationToken).ConfigureAwait(false);
+            return AppSyncPlanner.BuildPlan(app, client.Categories, loadedIndexers, remoteIndexers, apiKeyHash);
         }
 
-        private async Task DeleteIndexerAsync(AppSyncApp app, ArrConnection connection, AppSyncAction action,
+        private async Task DeleteIndexerAsync(AppSyncApp app, AppSyncConnection connection, AppSyncAction action,
                                               CancellationToken cancellationToken)
         {
-            await _arrClients[app.Type].DeleteIndexerAsync(connection, action, cancellationToken).ConfigureAwait(false);
+            await _clients[app.Type].DeleteIndexerAsync(connection, action, cancellationToken).ConfigureAwait(false);
             UpdateApp(app, current => current.OwnedIndexers.RemoveAll(r => r.RemoteId == action.RemoteId));
         }
 
         // Saved after each change, so nothing is lost if Jackett is stopped in the middle of a sync
-        private void SetOwnedIndexer(AppSyncApp app, int remoteId, AppSyncAction action, string apiKeyHash) =>
+        private void SetOwnedIndexer(AppSyncApp app, string remoteId, AppSyncAction action, string apiKeyHash) =>
             UpdateApp(app, current =>
             {
                 current.PendingIndexers.RemoveAll(r => r.IndexerId == action.IndexerId);
@@ -602,8 +598,8 @@ namespace Jackett.Common.Services
                 return Copy(GetApp(id));
         }
 
-        private ArrConnection GetConnection(AppSyncApp app) =>
-            new ArrConnection
+        private AppSyncConnection GetConnection(AppSyncApp app) =>
+            new AppSyncConnection
             {
                 Url = app.Url,
                 ApiKey = GetApiKey(app)
@@ -617,7 +613,7 @@ namespace Jackett.Common.Services
             }
             catch (CryptographicException)
             {
-                throw new ArrException($"The API key of {app.Name} cannot be decrypted. Enter it again");
+                throw new AppSyncException($"The API key of {app.Name} cannot be decrypted. Enter it again");
             }
         }
 
@@ -633,7 +629,7 @@ namespace Jackett.Common.Services
                                    .Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim())
                                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             app.SyncCategories = NormalizeCategories(request.SyncCategories);
-            app.SyncAnimeCategories = _arrClients[request.Type].Categories.DefaultAnimeCategories != null
+            app.SyncAnimeCategories = _clients[request.Type].Categories.DefaultAnimeCategories != null
                 ? NormalizeCategories(request.SyncAnimeCategories)
                 : null;
             if (!string.IsNullOrWhiteSpace(request.ApiKey))
@@ -652,7 +648,7 @@ namespace Jackett.Common.Services
             if (request.SyncCategories?.Count == 0)
                 throw new ArgumentException("Select at least one sync category");
             var categories = (request.SyncCategories ?? new List<int>()).Concat(request.SyncAnimeCategories ?? new List<int>());
-            if (!_arrClients[request.Type].Categories.AreAvailable(categories))
+            if (!_clients[request.Type].Categories.AreAvailable(categories))
                 throw new ArgumentException($"Some of the categories are not available in {request.Type}");
             ValidateUrl(request.Url, "app");
             if (!string.IsNullOrWhiteSpace(request.JackettUrl))
@@ -689,15 +685,15 @@ namespace Jackett.Common.Services
 
         private static string NormalizeUrl(string url) => url.Trim().TrimEnd('/');
 
-        private async Task CleanseErrorsAsync(ArrConnection connection, Func<Task> request)
+        private async Task CleanseErrorsAsync(AppSyncConnection connection, Func<Task> request)
         {
             try
             {
                 await request().ConfigureAwait(false);
             }
-            catch (ArrException e)
+            catch (AppSyncException e)
             {
-                throw new ArrException(Cleanse(e.Message, connection.ApiKey));
+                throw new AppSyncException(Cleanse(e.Message, connection.ApiKey));
             }
         }
 

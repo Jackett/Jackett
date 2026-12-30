@@ -1,6 +1,8 @@
+using Newtonsoft.Json.Linq;
+
 namespace Jackett.Common.Services.AppSync
 {
-    public class ArrConnection
+    public class AppSyncConnection
     {
         public string Url { get; set; }
 
@@ -8,5 +10,8 @@ namespace Jackett.Common.Services.AppSync
 
         // Set by the client in the first request
         public string ApiVersion { get; set; }
+
+        // Set by the clients that need it, to request it only once per sync
+        public JObject IndexerTemplate { get; set; }
     }
 }

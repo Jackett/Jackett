@@ -33,7 +33,7 @@ namespace Jackett.Test.Common.Services.AppSync
         private const string JackettKey = "jackett-secret";
         private static readonly TimeSpan _Never = TimeSpan.FromDays(1);
 
-        private FakeArrClient _arr;
+        private FakeAppSyncClient _client;
         private FakeIndexerManager _indexers;
         private FakeConfigurationService _configuration;
         private ServerConfig _serverConfig;
@@ -44,7 +44,7 @@ namespace Jackett.Test.Common.Services.AppSync
         [SetUp]
         public void SetUp()
         {
-            _arr = new FakeArrClient(new SonarrClient());
+            _client = new FakeAppSyncClient(new SonarrClient());
             _indexers = new FakeIndexerManager();
             _configuration = new FakeConfigurationService();
             _serverConfig = new ServerConfig(new RuntimeSettings()) { APIKey = JackettKey };
@@ -106,9 +106,9 @@ namespace Jackett.Test.Common.Services.AppSync
         [Test]
         public void AppIsNotAddedIfTheConnectionFails()
         {
-            _arr.OnTest = _ => throw new ArrException("Sonarr rejected the API key");
+            _client.OnTest = _ => throw new AppSyncException("Sonarr rejected the API key");
 
-            var error = Assert.ThrowsAsync<ArrException>(() => _service.AddAppAsync(Request()));
+            var error = Assert.ThrowsAsync<AppSyncException>(() => _service.AddAppAsync(Request()));
 
             Assert.AreEqual("Sonarr rejected the API key", error.Message);
             Assert.IsEmpty(_service.GetApps());
@@ -126,17 +126,17 @@ namespace Jackett.Test.Common.Services.AppSync
             var id = await AddEnabledAppAsync(request);
             await _service.SyncAsync(id);
             Assert.IsNull(_service.GetApps().Single().JackettUrl);
-            Assert.AreEqual("http://base:9117/api/v2.0/indexers/foo/results/torznab/", _arr.Remotes.Single().BaseUrl);
+            Assert.AreEqual("http://base:9117/api/v2.0/indexers/foo/results/torznab/", _client.Remotes.Single().BaseUrl);
 
             _serverConfig.BaseUrlOverride = "https://example.com/";
             _serverConfig.BasePathOverride = "/jackett";
             await _service.SyncAsync(id);
-            Assert.AreEqual("https://example.com/jackett/api/v2.0/indexers/foo/results/torznab/", _arr.Remotes.Single().BaseUrl);
+            Assert.AreEqual("https://example.com/jackett/api/v2.0/indexers/foo/results/torznab/", _client.Remotes.Single().BaseUrl);
 
             _serverConfig.BaseUrlOverride = null;
             await _service.SyncAsync(id);
             StringAssert.StartsWith("The Jackett URL is required", LastResult().Error);
-            Assert.AreEqual(1, _arr.Remotes.Count);
+            Assert.AreEqual(1, _client.Remotes.Count);
         }
 
         [Test]
@@ -195,7 +195,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             _service.UpdateApp(id, request);
             await _service.TestConnectionAsync(request, id);
-            Assert.AreEqual(AppKey, _arr.LastConnection.ApiKey);
+            Assert.AreEqual(AppKey, _client.LastConnection.ApiKey);
 
             Assert.ThrowsAsync<ArgumentException>(() => _service.TestConnectionAsync(request));
         }
@@ -205,7 +205,7 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _indexers.Add("tv", 5000);
             _indexers.Add("movies", 2000);
-            _arr.AddRemote("Mine", "http://other/api/v2.0/indexers/x/results/torznab/");
+            _client.AddRemote("Mine", "http://other/api/v2.0/indexers/x/results/torznab/");
             var id = await AddEnabledAppAsync(Request());
 
             await _service.SyncAsync(id);
@@ -214,13 +214,13 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.IsNull(result.Error);
             Assert.AreEqual(AppSyncActionType.NoMatchingCategories, result.Indexers.Single(i => i.IndexerId != "tv").Action);
             Assert.AreEqual(AppSyncActionType.Create, result.Indexers.Single(i => i.IndexerId == "tv").Action);
-            Assert.AreEqual(new[] { "Mine", "tv (Jackett)" }, _arr.Remotes.Select(r => r.Name));
-            Assert.AreEqual(JackettKey, _arr.LastJackettKey);
+            Assert.AreEqual(new[] { "Mine", "tv (Jackett)" }, _client.Remotes.Select(r => r.Name));
+            Assert.AreEqual(JackettKey, _client.LastJackettKey);
 
             _service = CreateService(_Never);
             await _service.SyncAsync(id);
             Assert.AreEqual(AppSyncActionType.UpToDate, LastResult().Indexers.Single(i => i.IndexerId == "tv").Action);
-            Assert.AreEqual(1, _arr.Writes);
+            Assert.AreEqual(1, _client.Writes);
         }
 
         [Test]
@@ -228,7 +228,7 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _indexers.Add("foo", 5000);
             _indexers.Add("bar", 5000);
-            _arr.AddRemote("Mine", "http://jackett:9117/api/v2.0/indexers/bar/results/torznab/");
+            _client.AddRemote("Mine", "http://jackett:9117/api/v2.0/indexers/bar/results/torznab/");
             var id = await AddEnabledAppAsync(Request());
             await _service.SyncAsync(id);
 
@@ -236,7 +236,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _indexers.Unconfigure("bar");
             await _service.SyncAsync(id);
 
-            Assert.AreEqual("Mine", _arr.Remotes.Single().Name);
+            Assert.AreEqual("Mine", _client.Remotes.Single().Name);
             Assert.IsEmpty(SavedApp().OwnedIndexers);
         }
 
@@ -250,11 +250,11 @@ namespace Jackett.Test.Common.Services.AppSync
             _indexers.Unconfigure("foo");
             _indexers.BrokenId = "foo";
             await _service.SyncAsync(id);
-            Assert.AreEqual(1, _arr.Remotes.Count);
+            Assert.AreEqual(1, _client.Remotes.Count);
 
             _indexers.BrokenId = null;
             await _service.SyncAsync(id);
-            Assert.IsEmpty(_arr.Remotes);
+            Assert.IsEmpty(_client.Remotes);
         }
 
         [Test]
@@ -268,7 +268,7 @@ namespace Jackett.Test.Common.Services.AppSync
             await _service.SyncAsync(id);
 
             Assert.AreEqual(AppSyncActionType.Update, LastResult().Indexers.Single().Action);
-            Assert.AreEqual("second-key", _arr.LastJackettKey);
+            Assert.AreEqual("second-key", _client.LastJackettKey);
             StringAssert.DoesNotContain("second-key", _configuration.Json);
         }
 
@@ -277,8 +277,8 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             foreach (var indexer in new[] { "a", "b", "c" })
                 _indexers.Add(indexer, 5000);
-            _arr.OnWrite = action => action.IndexerId == "b"
-                ? throw new ArrException($"Unable to connect: http://jackett:9117/api?apikey={JackettKey}: 500 {AppKey}")
+            _client.OnWrite = action => action.IndexerId == "b"
+                ? throw new AppSyncException($"Unable to connect: http://jackett:9117/api?apikey={JackettKey}: 500 {AppKey}")
                 : Task.CompletedTask;
             var id = await AddEnabledAppAsync(Request());
 
@@ -292,10 +292,10 @@ namespace Jackett.Test.Common.Services.AppSync
             StringAssert.DoesNotContain(JackettKey, results[1].Error);
             StringAssert.DoesNotContain(AppKey, results[1].Error);
 
-            _arr.OnWrite = null;
+            _client.OnWrite = null;
             await _service.SyncAsync(id);
             Assert.AreEqual("b", LastResult().Indexers.Single(i => i.Action == AppSyncActionType.Create).IndexerId);
-            Assert.AreEqual(3, _arr.Remotes.Count);
+            Assert.AreEqual(3, _client.Remotes.Count);
         }
 
         [Test]
@@ -303,18 +303,18 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _indexers.Add("foo", 5000);
             var id = await AddEnabledAppAsync(Request());
-            _arr.OnWrite = _ => throw new ArrException("Timeout") { MayHaveSucceeded = true };
+            _client.OnWrite = _ => throw new AppSyncException("Timeout") { MayHaveSucceeded = true };
             await _service.SyncAsync(id);
             Assert.AreEqual(1, SavedApp().PendingIndexers.Count);
 
             // rejected because the first attempt is still running
-            _arr.OnWrite = _ => throw new ArrException("Should be unique");
+            _client.OnWrite = _ => throw new AppSyncException("Should be unique");
             await _service.SyncAsync(id);
             Assert.AreEqual(1, SavedApp().PendingIndexers.Count);
 
-            _arr.OnWrite = null;
+            _client.OnWrite = null;
             _service = CreateService(_Never);
-            var remote = _arr.AddRemote("foo (Jackett)", "http://jackett:9117/api/v2.0/indexers/foo/results/torznab/");
+            var remote = _client.AddRemote("foo (Jackett)", "http://jackett:9117/api/v2.0/indexers/foo/results/torznab/");
             remote.Categories = new[] { 5000 };
             await _service.SyncAsync(id);
 
@@ -324,7 +324,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             _indexers.Unconfigure("foo");
             await _service.SyncAsync(id);
-            Assert.IsEmpty(_arr.Remotes);
+            Assert.IsEmpty(_client.Remotes);
         }
 
         [Test]
@@ -335,18 +335,18 @@ namespace Jackett.Test.Common.Services.AppSync
             const string url = "http://jackett:9117/api/v2.0/indexers/foo/results/torznab/";
 
             // the app rejected it, so the one that appears later is of the user
-            _arr.OnWrite = _ => throw new ArrException("No results");
+            _client.OnWrite = _ => throw new AppSyncException("No results");
             await _service.SyncAsync(id);
             Assert.IsEmpty(SavedApp().PendingIndexers);
-            _arr.AddRemote("foo (Jackett)", url);
+            _client.AddRemote("foo (Jackett)", url);
             await _service.SyncAsync(id);
             Assert.AreEqual(AppSyncActionType.AlreadyExists, LastResult().Indexers.Single().Action);
 
             // the name is not the one that was sent
-            _arr.Remotes.Clear();
-            _arr.OnWrite = _ => throw new ArrException("Timeout") { MayHaveSucceeded = true };
+            _client.Remotes.Clear();
+            _client.OnWrite = _ => throw new AppSyncException("Timeout") { MayHaveSucceeded = true };
             await _service.SyncAsync(id);
-            _arr.AddRemote("Mine", url);
+            _client.AddRemote("Mine", url);
             await _service.SyncAsync(id);
             Assert.AreEqual(AppSyncActionType.AlreadyExists, LastResult().Indexers.Single().Action);
             Assert.IsEmpty(SavedApp().OwnedIndexers);
@@ -358,8 +358,8 @@ namespace Jackett.Test.Common.Services.AppSync
             _indexers.Add("foo", 5000);
             await AddEnabledAppAsync(Request("http://down:8989"));
             await AddEnabledAppAsync(Request());
-            _arr.OnRead = connection => connection.Url == "http://down:8989"
-                ? throw new ArrException("Unable to connect to Sonarr")
+            _client.OnRead = connection => connection.Url == "http://down:8989"
+                ? throw new AppSyncException("Unable to connect to Sonarr")
                 : Task.CompletedTask;
 
             await _service.SyncAllAsync();
@@ -367,7 +367,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var apps = _service.GetApps();
             Assert.AreEqual("Unable to connect to Sonarr", apps[0].LastResult.Error);
             Assert.IsNull(apps[1].LastResult.Error);
-            Assert.AreEqual(1, _arr.Remotes.Count);
+            Assert.AreEqual(1, _client.Remotes.Count);
         }
 
         [Test]
@@ -375,11 +375,11 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             var id = await AddEnabledAppAsync(Request());
             _indexers.Add("foo", 5000);
-            _arr.OnRead = _ => throw new ArrException($"Failed {JackettKey} {AppKey}", new Exception(AppKey));
-            _arr.OnTest = _arr.OnRead;
+            _client.OnRead = _ => throw new AppSyncException($"Failed {JackettKey} {AppKey}", new Exception(AppKey));
+            _client.OnTest = _client.OnRead;
 
-            var preview = Assert.ThrowsAsync<ArrException>(() => _service.PreviewAsync(id));
-            var test = Assert.ThrowsAsync<ArrException>(() => _service.TestConnectionAsync(Request()));
+            var preview = Assert.ThrowsAsync<AppSyncException>(() => _service.PreviewAsync(id));
+            var test = Assert.ThrowsAsync<AppSyncException>(() => _service.TestConnectionAsync(Request()));
 
             Assert.AreEqual("Failed (removed) (removed)", preview.Message);
             Assert.AreEqual("Failed (removed) (removed)", test.Message);
@@ -391,9 +391,9 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             var id = await AddEnabledAppAsync(Request());
             _indexers.Add("foo", 5000);
-            _arr.OnRead = _ => throw new ArrException(new string('x', 1995) + AppKey + new string('y', 5000));
+            _client.OnRead = _ => throw new AppSyncException(new string('x', 1995) + AppKey + new string('y', 5000));
 
-            var error = Assert.ThrowsAsync<ArrException>(() => _service.PreviewAsync(id));
+            var error = Assert.ThrowsAsync<AppSyncException>(() => _service.PreviewAsync(id));
 
             Assert.AreEqual(new string('x', 1995) + "(remo...", error.Message);
         }
@@ -411,7 +411,7 @@ namespace Jackett.Test.Common.Services.AppSync
                 Assert.Throws<ArgumentException>(() => _service.UpdateApp(id, request));
             }
 
-            Assert.AreEqual("http://sonarr:8989", _arr.LastConnection.Url);
+            Assert.AreEqual("http://sonarr:8989", _client.LastConnection.Url);
             Assert.AreEqual(json, _configuration.Json);
 
             // the same server, or a new key
@@ -432,7 +432,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var preview = await _service.PreviewAsync(id);
 
             Assert.AreEqual(AppSyncActionType.Create, preview.Indexers.Single().Action);
-            Assert.AreEqual(0, _arr.Writes);
+            Assert.AreEqual(0, _client.Writes);
             Assert.AreEqual(json, _configuration.Json);
         }
 
@@ -445,7 +445,7 @@ namespace Jackett.Test.Common.Services.AppSync
             await _service.SyncAllAsync();
 
             Assert.ThrowsAsync<ArgumentException>(() => _service.SyncAsync(id));
-            Assert.AreEqual(0, _arr.Reads);
+            Assert.AreEqual(0, _client.Reads);
         }
 
         [Test]
@@ -459,7 +459,7 @@ namespace Jackett.Test.Common.Services.AppSync
             await _service.SyncAsync(id);
 
             Assert.AreEqual("No indexers are loaded in Jackett", LastResult().Error);
-            Assert.AreEqual(1, _arr.Remotes.Count);
+            Assert.AreEqual(1, _client.Remotes.Count);
             Assert.AreEqual(1, SavedApp().OwnedIndexers.Count);
         }
 
@@ -483,12 +483,12 @@ namespace Jackett.Test.Common.Services.AppSync
             await _service.SyncAsync(id);
 
             // another instance, where the same remote ID is an indexer of the user
-            _arr.Remotes[0].Name = "Mine";
+            _client.Remotes[0].Name = "Mine";
             _service.UpdateApp(id, Request("http://second:8989"));
             _indexers.Unconfigure("foo");
             await _service.SyncAsync(id);
 
-            Assert.AreEqual("Mine", _arr.Remotes.Single().Name);
+            Assert.AreEqual("Mine", _client.Remotes.Single().Name);
         }
 
         [Test]
@@ -504,7 +504,7 @@ namespace Jackett.Test.Common.Services.AppSync
             await _service.SyncAsync(id);
 
             Assert.AreEqual(AppSyncActionType.Update, LastResult().Indexers.Single().Action);
-            StringAssert.StartsWith("http://192.168.1.3:9117/", _arr.Remotes.Single().BaseUrl);
+            StringAssert.StartsWith("http://192.168.1.3:9117/", _client.Remotes.Single().BaseUrl);
             Assert.IsFalse(SavedApp().OwnedIndexers.Single().NeedsConfirmation);
         }
 
@@ -514,7 +514,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _indexers.Add("a", 5000);
             _indexers.Add("b", 5000);
             var id = await AddEnabledAppAsync(Request());
-            _arr.OnWrite = _ =>
+            _client.OnWrite = _ =>
             {
                 _service.DeleteApp(id);
                 return Task.CompletedTask;
@@ -522,7 +522,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             await _service.SyncAsync(id);
 
-            Assert.AreEqual("a (Jackett)", _arr.Remotes.Single().Name);
+            Assert.AreEqual("a (Jackett)", _client.Remotes.Single().Name);
             Assert.IsEmpty(_service.GetApps());
         }
 
@@ -531,23 +531,23 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _indexers.Add("a", 5000);
             _indexers.Add("b", 5000);
-            var mine = _arr.AddRemote("Mine", "http://other:9117/api/v2.0/indexers/a/results/torznab/");
-            mine.Id = 50;
+            var mine = _client.AddRemote("Mine", "http://other:9117/api/v2.0/indexers/a/results/torznab/");
+            mine.Id = "50";
             var id = await AddEnabledAppAsync(Request());
             await _service.SyncAsync(id);
-            Assert.AreEqual(2, _arr.Remotes.Count);
+            Assert.AreEqual(2, _client.Remotes.Count);
 
             // the indexer that fails is still managed, so it can be tried again
-            _arr.OnWrite = _ => throw new ArrException("Failed " + AppKey);
-            var error = Assert.ThrowsAsync<ArrException>(() => _service.RemoveIndexersAsync(id));
+            _client.OnWrite = _ => throw new AppSyncException("Failed " + AppKey);
+            var error = Assert.ThrowsAsync<AppSyncException>(() => _service.RemoveIndexersAsync(id));
             StringAssert.StartsWith("b (Jackett): Failed", error.Message);
             StringAssert.DoesNotContain(AppKey, error.Message);
             Assert.IsFalse(_service.GetApps().Single().Enabled);
             Assert.AreEqual(1, SavedApp().OwnedIndexers.Count);
 
-            _arr.OnWrite = null;
+            _client.OnWrite = null;
             await _service.RemoveIndexersAsync(id);
-            Assert.AreSame(mine, _arr.Remotes.Single());
+            Assert.AreSame(mine, _client.Remotes.Single());
             Assert.IsEmpty(SavedApp().OwnedIndexers);
         }
 
@@ -556,7 +556,7 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _indexers.Add("a", 5000);
             var id = await AddEnabledAppAsync(Request());
-            _arr.OnWrite = _ =>
+            _client.OnWrite = _ =>
             {
                 Assert.ThrowsAsync<ArgumentException>(() => _service.RemoveIndexersAsync(id));
                 return Task.CompletedTask;
@@ -576,7 +576,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var release = new TaskCompletionSource<bool>();
             var running = 0;
             var overlapped = false;
-            _arr.OnRead = async _ =>
+            _client.OnRead = async _ =>
             {
                 overlapped |= Interlocked.Increment(ref running) > 1;
                 started.TrySetResult(true);
@@ -589,13 +589,13 @@ namespace Jackett.Test.Common.Services.AppSync
             await started.Task;
             var others = Enumerable.Range(0, 5).Select(_ => _service.SyncAsync(id)).ToArray();
             Assert.IsTrue(_service.GetApps().Single().IsSyncing);
-            Assert.AreEqual(1, _arr.Reads);
+            Assert.AreEqual(1, _client.Reads);
 
             release.SetResult(true);
             await first;
             await Task.WhenAll(others);
 
-            Assert.AreEqual(2, _arr.Reads);
+            Assert.AreEqual(2, _client.Reads);
             Assert.IsFalse(overlapped);
             Assert.IsFalse(_service.GetApps().Single().IsSyncing);
         }
@@ -608,12 +608,12 @@ namespace Jackett.Test.Common.Services.AppSync
             await AddEnabledAppAsync(Request());
             for (var i = 0; i < 10; i++)
                 _service.RequestSync();
-            Assert.AreEqual(0, _arr.Reads);
+            Assert.AreEqual(0, _client.Reads);
 
             await Task.Delay(1500);
 
-            Assert.AreEqual(1, _arr.Reads);
-            Assert.AreEqual(1, _arr.Remotes.Count);
+            Assert.AreEqual(1, _client.Reads);
+            Assert.AreEqual(1, _client.Remotes.Count);
         }
 
         [Test]
@@ -623,7 +623,7 @@ namespace Jackett.Test.Common.Services.AppSync
             await AddEnabledAppAsync(Request("http://other:8989"));
             var id = await AddEnabledAppAsync(Request());
             var urls = new List<string>();
-            _arr.OnRead = connection =>
+            _client.OnRead = connection =>
             {
                 urls.Add(connection.Url);
                 return Task.CompletedTask;
@@ -644,7 +644,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var id = await AddEnabledAppAsync(Request());
             await Task.Delay(700);
             var urls = new List<string>();
-            _arr.OnRead = connection =>
+            _client.OnRead = connection =>
             {
                 urls.Add(connection.Url);
                 return Task.CompletedTask;
@@ -666,12 +666,12 @@ namespace Jackett.Test.Common.Services.AppSync
             _indexers.Add("added", 5000);
             _indexers.Add("a-manual", 5000);
             _indexers.Add("excluded", 5000);
-            _arr.AddRemote("Mine", "http://jackett:9117/api/v2.0/indexers/a-manual/results/torznab/");
+            _client.AddRemote("Mine", "http://jackett:9117/api/v2.0/indexers/a-manual/results/torznab/");
             var request = Request();
             request.ExcludedIndexers = new List<string> { "excluded" };
             var id = await AddEnabledAppAsync(request);
             AppSyncProgress progress = null;
-            _arr.OnWrite = _ =>
+            _client.OnWrite = _ =>
             {
                 progress = _service.GetApps().Single().Progress;
                 return Task.CompletedTask;
@@ -691,9 +691,9 @@ namespace Jackett.Test.Common.Services.AppSync
             _indexers.Add("foo", 5000);
             _indexers.Add("bar", 5000);
             var id = await AddEnabledAppAsync(Request());
-            _arr.HangWrites = true;
+            _client.HangWrites = true;
             var sync = _service.SyncAsync(id);
-            for (var i = 0; i < 100 && _arr.Writes == 0; i++)
+            for (var i = 0; i < 100 && _client.Writes == 0; i++)
                 await Task.Delay(50);
 
             var app = _service.GetApps().Single();
@@ -704,15 +704,15 @@ namespace Jackett.Test.Common.Services.AppSync
 
             _service.UpdateApp(id, Request());
             Assert.AreSame(sync, await Task.WhenAny(sync, Task.Delay(5000)));
-            Assert.AreEqual(1, _arr.Writes);
+            Assert.AreEqual(1, _client.Writes);
             app = _service.GetApps().Single();
             Assert.IsFalse(app.IsSyncing);
             Assert.IsNull(app.Progress);
             Assert.IsNull(app.LastResult);
 
-            _arr.HangWrites = false;
+            _client.HangWrites = false;
             await _service.SyncAsync(id);
-            Assert.AreEqual(2, _arr.Remotes.Count);
+            Assert.AreEqual(2, _client.Remotes.Count);
         }
 
         [Test]
@@ -726,7 +726,7 @@ namespace Jackett.Test.Common.Services.AppSync
             request.NameSuffix = " [J] ";
             _service.UpdateApp(id, request);
             await _service.SyncAsync(id);
-            Assert.AreEqual("foo [J]", _arr.Remotes.Single().Name);
+            Assert.AreEqual("foo [J]", _client.Remotes.Single().Name);
             Assert.AreEqual("[J]", _service.GetApps().Single().NameSuffix);
 
             await _service.SyncAsync(id);
@@ -737,7 +737,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _service.UpdateApp(id, request);
             _indexers.Unconfigure("foo");
             await _service.SyncAsync(id);
-            Assert.IsEmpty(_arr.Remotes);
+            Assert.IsEmpty(_client.Remotes);
         }
 
         [Test]
@@ -771,7 +771,7 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         private AppSyncService CreateService(TimeSpan delay) =>
-            new AppSyncService(new[] { _arr, new FakeArrClient(new RadarrClient()), new FakeArrClient(new LidarrClient()) },
+            new AppSyncService(new[] { _client, new FakeAppSyncClient(new RadarrClient()), new FakeAppSyncClient(new LidarrClient()) },
                                _indexers, _indexers, _configuration, new FakeProtectionService(), _serverConfig,
                                _logFactory.GetLogger("test"), delay);
 
@@ -797,9 +797,9 @@ namespace Jackett.Test.Common.Services.AppSync
                 Enabled = true
             };
 
-        private class FakeArrClient : IArrClient
+        private class FakeAppSyncClient : IAppSyncClient
         {
-            public FakeArrClient(IArrClient realClient)
+            public FakeAppSyncClient(IAppSyncClient realClient)
             {
                 Type = realClient.Type;
                 Categories = realClient.Categories;
@@ -808,20 +808,20 @@ namespace Jackett.Test.Common.Services.AppSync
             public AppSyncAppType Type { get; }
             public AppSyncCategories Categories { get; }
             public List<AppSyncRemoteIndexer> Remotes { get; } = new List<AppSyncRemoteIndexer>();
-            public Func<ArrConnection, Task> OnTest { get; set; }
-            public Func<ArrConnection, Task> OnRead { get; set; }
+            public Func<AppSyncConnection, Task> OnTest { get; set; }
+            public Func<AppSyncConnection, Task> OnRead { get; set; }
             public Func<AppSyncAction, Task> OnWrite { get; set; }
             public bool HangWrites { get; set; }
             public int Reads { get; private set; }
             public int Writes { get; private set; }
-            public ArrConnection LastConnection { get; private set; }
+            public AppSyncConnection LastConnection { get; private set; }
             public string LastJackettKey { get; private set; }
 
             public AppSyncRemoteIndexer AddRemote(string name, string baseUrl)
             {
                 var remote = new AppSyncRemoteIndexer
                 {
-                    Id = Remotes.Count + 1,
+                    Id = (Remotes.Count + 1).ToString(),
                     Name = name,
                     BaseUrl = baseUrl
                 };
@@ -829,37 +829,34 @@ namespace Jackett.Test.Common.Services.AppSync
                 return remote;
             }
 
-            public Task TestConnectionAsync(ArrConnection connection, CancellationToken cancellationToken = default)
+            public Task TestConnectionAsync(AppSyncConnection connection, CancellationToken cancellationToken = default)
             {
                 LastConnection = connection;
                 return OnTest?.Invoke(connection) ?? Task.CompletedTask;
             }
 
-            public async Task<List<AppSyncRemoteIndexer>> GetIndexersAsync(ArrConnection connection,
+            public async Task<List<AppSyncRemoteIndexer>> GetIndexersAsync(AppSyncConnection connection,
                                                                            CancellationToken cancellationToken = default)
             {
                 await ReadAsync(connection);
                 return Remotes.ToList();
             }
 
-            public Task<JObject> GetTemplateAsync(ArrConnection connection, CancellationToken cancellationToken = default) =>
-                Task.FromResult(new JObject());
-
-            public async Task<int> CreateIndexerAsync(ArrConnection connection, JObject template, AppSyncAction action,
-                                                      string jackettApiKey, CancellationToken cancellationToken = default)
+            public async Task<string> CreateIndexerAsync(AppSyncConnection connection, AppSyncAction action,
+                                                         string jackettApiKey, CancellationToken cancellationToken = default)
             {
                 await WriteAsync(action, jackettApiKey, cancellationToken);
                 return Apply(AddRemote(action.Name, null), action).Id;
             }
 
-            public async Task UpdateIndexerAsync(ArrConnection connection, AppSyncAction action, string jackettApiKey,
+            public async Task UpdateIndexerAsync(AppSyncConnection connection, AppSyncAction action, string jackettApiKey,
                                                  CancellationToken cancellationToken = default)
             {
                 await WriteAsync(action, jackettApiKey, cancellationToken);
                 Apply(Remotes.Single(r => r.Id == action.RemoteId), action);
             }
 
-            public async Task DeleteIndexerAsync(ArrConnection connection, AppSyncAction action,
+            public async Task DeleteIndexerAsync(AppSyncConnection connection, AppSyncAction action,
                                                  CancellationToken cancellationToken = default)
             {
                 await WriteAsync(action, null, cancellationToken);
@@ -875,7 +872,7 @@ namespace Jackett.Test.Common.Services.AppSync
                 return remote;
             }
 
-            private Task ReadAsync(ArrConnection connection)
+            private Task ReadAsync(AppSyncConnection connection)
             {
                 Reads++;
                 LastConnection = connection;

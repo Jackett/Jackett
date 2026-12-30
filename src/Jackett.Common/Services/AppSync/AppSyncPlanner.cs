@@ -153,7 +153,7 @@ namespace Jackett.Common.Services.AppSync
             AppSyncApp app, IEnumerable<AppSyncRemoteIndexer> remoteIndexers, IDictionary<string, string> currentIds,
             AppSyncPlan plan)
         {
-            var matches = new Dictionary<int, RemoteMatch>();
+            var matches = new Dictionary<string, RemoteMatch>();
             foreach (var remote in remoteIndexers)
             {
                 var urlMatch = _TorznabUrlRegex.Match(remote.BaseUrl ?? "");

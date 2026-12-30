@@ -50,7 +50,7 @@ namespace Jackett.Common.Models.Config
     public class AppSyncOwnedIndexer
     {
         public string IndexerId { get; set; }
-        public int RemoteId { get; set; }
+        public string RemoteId { get; set; }
         public string Name { get; set; }
         public string BaseUrl { get; set; }
 

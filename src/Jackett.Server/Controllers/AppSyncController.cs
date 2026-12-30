@@ -28,7 +28,7 @@ namespace Jackett.Server.Controllers
                     context.Result = new NotFoundObjectResult(error);
                     break;
                 case ArgumentException _:
-                case ArrException _:
+                case AppSyncException _:
                     context.Result = new BadRequestObjectResult(error);
                     break;
             }

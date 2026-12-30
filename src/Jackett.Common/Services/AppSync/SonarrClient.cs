@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Jackett.Common.Services.AppSync
 {
-    public class SonarrClient : ArrClientBase
+    public class SonarrClient : ServarrClientBase
     {
         public SonarrClient()
         {
@@ -39,7 +39,7 @@ namespace Jackett.Common.Services.AppSync
             return remote;
         }
 
-        protected override void SetFields(ArrConnection connection, JObject indexer, AppSyncAction action,
+        protected override void SetFields(AppSyncConnection connection, JObject indexer, AppSyncAction action,
                                           string jackettApiKey)
         {
             base.SetFields(connection, indexer, action, jackettApiKey);

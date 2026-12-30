@@ -19,7 +19,7 @@ using Assert = NUnit.Framework.Assert;
 namespace Jackett.Test.Common.Services.AppSync
 {
     [TestFixture]
-    public class ArrClientTests
+    public class ServarrClientTests
     {
         private const string AppKey = "app-key";
         private const string JackettKey = "jackett-key";
@@ -27,7 +27,7 @@ namespace Jackett.Test.Common.Services.AppSync
         private const string NewUrl = "http://jackett:9117/api/v2.0/indexers/foo/results/torznab/";
 
         private FakeHandler _handler;
-        private IArrClient _client;
+        private IAppSyncClient _client;
 
         [SetUp]
         public void SetUp()
@@ -112,7 +112,7 @@ namespace Jackett.Test.Common.Services.AppSync
 
             Assert.AreEqual("GET http://sonarr:8989/api/v3/indexer", _handler.Requests.Single().Line);
             Assert.AreEqual(2, indexers.Count);
-            Assert.AreEqual(7, indexers[0].Id);
+            Assert.AreEqual("7", indexers[0].Id);
             Assert.AreEqual("Foo (Jackett)", indexers[0].Name);
             Assert.AreEqual(OldUrl, indexers[0].BaseUrl);
             Assert.AreEqual(new[] { 5000, 5070 }, indexers[0].Categories);
@@ -129,12 +129,9 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(HttpStatusCode.OK, new JArray(new JObject { ["implementation"] = "Newznab" }, schema));
             _handler.Reply(HttpStatusCode.Created, new JObject { ["id"] = 12 });
 
-            var template = await _client.GetTemplateAsync(Connection());
-            var original = template.DeepClone();
-            var id = await _client.CreateIndexerAsync(Connection(), template, Action(null), JackettKey);
+            var id = await _client.CreateIndexerAsync(Connection(), Action(null), JackettKey);
 
-            Assert.AreEqual(12, id);
-            Assert.IsTrue(JToken.DeepEquals(original, template), "the template must be reusable");
+            Assert.AreEqual("12", id);
             Assert.AreEqual("GET http://sonarr:8989/api/v3/indexer/schema", _handler.Requests[0].Line);
             Assert.AreEqual("POST http://sonarr:8989/api/v3/indexer?forceSave=true", _handler.Requests[1].Line);
 
@@ -148,21 +145,41 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task RequestsTheTemplateOncePerConnectionAsync()
+        {
+            _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(0, "")));
+            _handler.Reply(HttpStatusCode.Created, new JObject { ["id"] = 12 });
+            _handler.Reply(HttpStatusCode.Created, new JObject { ["id"] = 13 });
+            var connection = Connection();
+            var second = Action(null);
+            second.Name = "Second (Jackett)";
+
+            await _client.CreateIndexerAsync(connection, Action(null), JackettKey);
+            var template = connection.IndexerTemplate.DeepClone();
+            await _client.CreateIndexerAsync(connection, second, JackettKey);
+
+            Assert.AreEqual(1, _handler.Requests.Count(r => r.Line.StartsWith("GET ")));
+            Assert.AreEqual("Second (Jackett)", (string)JObject.Parse(_handler.Requests[2].Body)["name"]);
+            Assert.IsTrue(JToken.DeepEquals(template, connection.IndexerTemplate), "the template must be reusable");
+        }
+
+        [Test]
         public void TemplateRequiresTorznab()
         {
             _handler.Reply(HttpStatusCode.OK, "[{\"implementation\":\"Newznab\"}]");
 
-            AssertError("Sonarr does not support Torznab indexers", () => _client.GetTemplateAsync(Connection()));
+            AssertError("Sonarr does not support Torznab indexers",
+                        () => _client.CreateIndexerAsync(Connection(), Action(null), JackettKey));
         }
 
         [Test]
         public void DoesNotSendIndexerWithMissingFields()
         {
-            var template = JObject.Parse("{\"fields\":[{\"name\":\"baseUrl\"}]}");
+            _handler.Reply(HttpStatusCode.OK, "[{\"implementation\":\"Torznab\",\"fields\":[{\"name\":\"baseUrl\"}]}]");
 
             AssertError("This version of Sonarr is not supported: field apiPath is missing",
-                        () => _client.CreateIndexerAsync(Connection(), template, Action(null), JackettKey));
-            Assert.IsEmpty(_handler.Requests);
+                        () => _client.CreateIndexerAsync(Connection(), Action(null), JackettKey));
+            Assert.IsTrue(_handler.Requests.All(r => r.Line.StartsWith("GET ")));
         }
 
         [Test]
@@ -172,7 +189,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(HttpStatusCode.OK, current);
             _handler.Reply(HttpStatusCode.Accepted, "");
 
-            await _client.UpdateIndexerAsync(Connection(), Action(7), JackettKey);
+            await _client.UpdateIndexerAsync(Connection(), Action("7"), JackettKey);
 
             Assert.AreEqual("GET http://sonarr:8989/api/v3/indexer/7", _handler.Requests[0].Line);
             Assert.AreEqual("PUT http://sonarr:8989/api/v3/indexer/7?forceSave=true", _handler.Requests[1].Line);
@@ -196,7 +213,7 @@ namespace Jackett.Test.Common.Services.AppSync
             ((JArray)current["fields"]).Single(f => (string)f["name"] == "animeCategories").Remove();
             _handler.Reply(HttpStatusCode.OK, current);
             _handler.Reply(HttpStatusCode.Accepted, "");
-            var action = Action(7);
+            var action = Action("7");
             action.AnimeCategories = null;
 
             await Client(type).UpdateIndexerAsync(Connection("http://app"), action, JackettKey);
@@ -213,7 +230,7 @@ namespace Jackett.Test.Common.Services.AppSync
         {
             _handler.Reply(HttpStatusCode.OK, Indexer(7, OldUrl, 5030));
             _handler.Reply(HttpStatusCode.Accepted, "");
-            var action = Action(7);
+            var action = Action("7");
             action.NewName = "Foo [J]";
 
             await _client.UpdateIndexerAsync(Connection(), action, JackettKey);
@@ -227,7 +244,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(HttpStatusCode.OK, Indexer(7, OldUrl, 5000));
             _handler.Reply(HttpStatusCode.OK, "{}");
 
-            await _client.DeleteIndexerAsync(Connection(), Action(7));
+            await _client.DeleteIndexerAsync(Connection(), Action("7"));
 
             Assert.AreEqual("DELETE http://sonarr:8989/api/v3/indexer/7", _handler.Requests[1].Line);
         }
@@ -240,8 +257,8 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(HttpStatusCode.OK, modified);
             _handler.Reply(HttpStatusCode.OK, modified);
 
-            AssertError(message, () => _client.UpdateIndexerAsync(Connection(), Action(7), JackettKey));
-            AssertError(message, () => _client.DeleteIndexerAsync(Connection(), Action(7)));
+            AssertError(message, () => _client.UpdateIndexerAsync(Connection(), Action("7"), JackettKey));
+            AssertError(message, () => _client.DeleteIndexerAsync(Connection(), Action("7")));
             Assert.IsTrue(_handler.Requests.All(r => r.Line.StartsWith("GET ")));
         }
 
@@ -251,9 +268,9 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(HttpStatusCode.NotFound, "{\"message\":\"NotFound\"}");
             _handler.Reply(HttpStatusCode.NotFound, "{\"message\":\"NotFound\"}");
 
-            await _client.DeleteIndexerAsync(Connection(), Action(7));
+            await _client.DeleteIndexerAsync(Connection(), Action("7"));
             AssertError("The indexer no longer exists in Sonarr",
-                        () => _client.UpdateIndexerAsync(Connection(), Action(7), JackettKey));
+                        () => _client.UpdateIndexerAsync(Connection(), Action("7"), JackettKey));
             Assert.IsTrue(_handler.Requests.All(r => r.Line.StartsWith("GET ")));
         }
 
@@ -263,7 +280,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(HttpStatusCode.NotFound, "<html></html>");
 
             AssertError("The Sonarr API was not found (HTTP 404). Check the URL and the app type",
-                        () => _client.DeleteIndexerAsync(Connection(), Action(7)));
+                        () => _client.DeleteIndexerAsync(Connection(), Action("7")));
         }
 
         [TestCase(400, "[{\"errorMessage\":\"First\"},{\"errorMessage\":\"Second\"},{}]", "First; Second")]
@@ -289,7 +306,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(_ => throw new HttpRequestException(
                                "Error sending the request", new SocketException((int)SocketError.ConnectionRefused)));
 
-            var error = Assert.ThrowsAsync<ArrException>(() => _client.GetIndexersAsync(Connection()));
+            var error = Assert.ThrowsAsync<AppSyncException>(() => _client.GetIndexersAsync(Connection()));
 
             StringAssert.StartsWith("Unable to connect to Sonarr: ", error.Message);
             StringAssert.DoesNotContain("Error sending the request", error.Message);
@@ -301,14 +318,17 @@ namespace Jackett.Test.Common.Services.AppSync
             _client = new SonarrClient(_handler, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
             _handler.ReplyNever();
 
-            var error = Assert.ThrowsAsync<ArrException>(() => _client.GetIndexersAsync(Connection()));
+            var error = Assert.ThrowsAsync<AppSyncException>(() => _client.GetIndexersAsync(Connection()));
             Assert.AreEqual("Sonarr did not respond within 1 seconds", error.Message);
-            Assert.IsTrue(error.MayHaveSucceeded);
+            Assert.IsFalse(error.MayHaveSucceeded);
 
+            _handler.Reply(HttpStatusCode.OK, new JArray(Indexer(0, "")));
             _handler.ReplyNever();
-            AssertError("Sonarr did not respond within 2 seconds. Check that it can reach the Jackett URL. " +
-                        "The tracker may also be too slow",
-                        () => _client.CreateIndexerAsync(Connection(), Indexer(0, ""), Action(null), JackettKey));
+            error = Assert.ThrowsAsync<AppSyncException>(
+                () => _client.CreateIndexerAsync(Connection(), Action(null), JackettKey));
+            Assert.AreEqual("Sonarr did not respond within 2 seconds. Check that it can reach the Jackett URL. " +
+                            "The tracker may also be too slow", error.Message);
+            Assert.IsTrue(error.MayHaveSucceeded);
         }
 
         [Test]
@@ -318,7 +338,7 @@ namespace Jackett.Test.Common.Services.AppSync
             var content = new StreamContent(new MemoryStream(new byte[11 * 1024 * 1024]));
             _handler.Reply(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content }));
 
-            var error = Assert.ThrowsAsync<ArrException>(() => _client.GetIndexersAsync(Connection()));
+            var error = Assert.ThrowsAsync<AppSyncException>(() => _client.GetIndexersAsync(Connection()));
             StringAssert.StartsWith("Unable to connect to Sonarr", error.Message);
         }
 
@@ -336,15 +356,15 @@ namespace Jackett.Test.Common.Services.AppSync
         public void CanBeCreatedByTheContainer()
         {
             var builder = new ContainerBuilder();
-            builder.RegisterAssemblyTypes(typeof(ArrClientBase).Assembly).AssignableTo<IArrClient>()
+            builder.RegisterAssemblyTypes(typeof(ServarrClientBase).Assembly).AssignableTo<IAppSyncClient>()
                    .AsImplementedInterfaces().SingleInstance();
             using (var container = builder.Build())
-                Assert.That(container.Resolve<IEnumerable<IArrClient>>().Select(c => c.Type),
+                Assert.That(container.Resolve<IEnumerable<IAppSyncClient>>().Select(c => c.Type),
                             Is.EquivalentTo(Enum.GetValues(typeof(AppSyncAppType))));
         }
 
         private static void AssertError(string expected, Func<Task> action) =>
-            Assert.AreEqual(expected, Assert.ThrowsAsync<ArrException>(() => action()).Message);
+            Assert.AreEqual(expected, Assert.ThrowsAsync<AppSyncException>(() => action()).Message);
 
         private static void AssertWantedFields(JObject indexer)
         {
@@ -358,7 +378,7 @@ namespace Jackett.Test.Common.Services.AppSync
         private static JToken Field(JObject indexer, string name) =>
             indexer["fields"].Single(f => (string)f["name"] == name)["value"];
 
-        private IArrClient Client(AppSyncAppType type)
+        private IAppSyncClient Client(AppSyncAppType type)
         {
             var timeout = TimeSpan.FromSeconds(30);
             switch (type)
@@ -374,14 +394,14 @@ namespace Jackett.Test.Common.Services.AppSync
             }
         }
 
-        private static ArrConnection Connection(string url = "http://sonarr:8989") =>
-            new ArrConnection
+        private static AppSyncConnection Connection(string url = "http://sonarr:8989") =>
+            new AppSyncConnection
             {
                 Url = url,
                 ApiKey = AppKey
             };
 
-        private static AppSyncAction Action(int? remoteId) =>
+        private static AppSyncAction Action(string remoteId) =>
             new AppSyncAction
             {
                 IndexerId = "foo",

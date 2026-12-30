@@ -21,7 +21,7 @@ namespace Jackett.Common.Services.AppSync
 
     public class AppSyncRemoteIndexer
     {
-        public int Id { get; set; }
+        public string Id { get; set; }
         public string Name { get; set; }
         public string BaseUrl { get; set; }
         public IReadOnlyCollection<int> Categories { get; set; } = Array.Empty<int>();
@@ -35,7 +35,7 @@ namespace Jackett.Common.Services.AppSync
         public string Name { get; set; }
         public string NewName { get; set; }
         public string OwnedName { get; set; }
-        public int? RemoteId { get; set; }
+        public string RemoteId { get; set; }
 
         // URL the remote indexer had when the plan was made, used to detect later changes before touching it
         public string RemoteBaseUrl { get; set; }
