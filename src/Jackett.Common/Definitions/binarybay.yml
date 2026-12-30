@@ -127,7 +127,7 @@ search:
     seeders:
       selector: "[name=seeders]"
       attribute: value
-    leechers:
+    peers:
       selector: "[name=peers]"
       attribute: value
     downloadvolumefactor:

@@ -113,7 +113,7 @@ search:
           args: (\d{1,4}\.\d{2}\s+?[T|G|M|k]B)
     seeders:
       selector: div#torrents_browse-standard-seeds span font
-    leechers:
+    peers:
       selector: div#torrents_browse-standard-peers span font
     downloadvolumefactor:
       text: 0

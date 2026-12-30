@@ -108,7 +108,7 @@ search:
       attribute: value
       optional: true
       default: 0
-    leechers:
+    peers:
       selector: "[name=peers]"
       attribute: value
     grabs:

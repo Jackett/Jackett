@@ -150,6 +150,7 @@ search:
         - name: regexp
           args: "Seeds: (\\d+)"
     leechers:
+      # peers are actually leechers
       selector: p:contains("Peers")
       optional: true
       default: 0

@@ -133,6 +133,7 @@ search:
     seeders:
       selector: seeds
     leechers:
+      # peers is actually leechers
       selector: peers
     downloadvolumefactor:
       text: 0

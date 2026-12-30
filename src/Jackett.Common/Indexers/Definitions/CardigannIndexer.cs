@@ -1748,7 +1748,7 @@ namespace Jackett.Common.Indexers.Definitions
                                         value = defaultValue;
                                     }
 
-                                    variables[variablesKey] = ParseFields(value, FieldName, release, FieldModifiers, searchUrlUri);
+                                    variables[variablesKey] = ParseFields(value, FieldName, release, FieldModifiers, searchUrlUri, Search.Fields);
                                 }
                                 catch (Exception ex)
                                 {
@@ -1886,7 +1886,7 @@ namespace Jackett.Common.Indexers.Definitions
                                             value = defaultValue;
                                         }
 
-                                        variables[variablesKey] = ParseFields(value, FieldName, release, FieldModifiers, searchUrlUri);
+                                        variables[variablesKey] = ParseFields(value, FieldName, release, FieldModifiers, searchUrlUri, Search.Fields);
                                     }
                                     catch (Exception ex)
                                     {
@@ -2206,7 +2206,7 @@ namespace Jackett.Common.Indexers.Definitions
             return headers;
         }
 
-        private string ParseFields(string value, string FieldName, ReleaseInfo release, List<string> FieldModifiers, Uri searchUrlUri)
+        private string ParseFields(string value, string FieldName, ReleaseInfo release, List<string> FieldModifiers, Uri searchUrlUri, KeyValuePairList searchFields)
         {
             var categoryDelimiters = new[] { ',' };
 
@@ -2320,20 +2320,44 @@ namespace Jackett.Common.Indexers.Definitions
                 case "leechers":
                     var leechers = ParseUtil.CoerceLong(value);
                     leechers = leechers < 5000000L ? leechers : 0; // to fix #6558
-                    if (release.Peers == null)
-                        release.Peers = leechers;
-                    else
-                        release.Peers += leechers;
+
+                    if (!searchFields.ContainsKey("peers"))
+                    {
+                        if (release.Peers == null)
+                        {
+                            release.Peers = leechers;
+                        }
+                        else
+                        {
+                            release.Peers += leechers;
+                        }
+                    }
+
                     value = leechers.ToString();
                     break;
                 case "seeders":
                     release.Seeders = ParseUtil.CoerceLong(value);
                     release.Seeders = release.Seeders < 5000000L ? release.Seeders : 0; // to fix #6558
-                    if (release.Peers == null)
-                        release.Peers = release.Seeders;
-                    else
-                        release.Peers += release.Seeders;
+
+                    if (!searchFields.ContainsKey("peers"))
+                    {
+                        if (release.Peers == null)
+                        {
+                            release.Peers = release.Seeders;
+                        }
+                        else
+                        {
+                            release.Peers += release.Seeders;
+                        }
+                    }
+
                     value = release.Seeders.ToString();
+                    break;
+                case "peers":
+                    var peers = ParseUtil.CoerceLong(value);
+                    peers = peers < 5000000L ? peers : 0; // to fix #6558
+                    release.Peers = peers;
+                    value = peers.ToString();
                     break;
                 case "date":
                     release.PublishDate = DateTimeUtil.FromUnknown(value);

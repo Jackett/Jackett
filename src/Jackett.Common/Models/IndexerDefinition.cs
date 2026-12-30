@@ -19,7 +19,7 @@ namespace Jackett.Common.Models
 
         public void Add(string key, selectorBlock value) => Add(new KeyValuePair<string, selectorBlock>(key, value));
 
-        public bool ContainsKey(string key) => throw new NotImplementedException();
+        public bool ContainsKey(string key) => Exists(item => EqualityComparer<string>.Default.Equals(item.Key, key));
 
         public bool Remove(string key) => throw new NotImplementedException();
 

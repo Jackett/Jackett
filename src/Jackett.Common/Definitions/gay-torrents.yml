@@ -157,7 +157,7 @@ search:
       selector: li.Torrent-List-Size, li.TorrentList3
     seeders:
       selector: li.Torrent-List-Seeds, li.TorrentList6
-    leechers:
+    peers:
       selector: li.Torrent-List-Peers, li.TorrentList7
     date:
       selector: li.Torrent-List-Date, li.TorrentList8
