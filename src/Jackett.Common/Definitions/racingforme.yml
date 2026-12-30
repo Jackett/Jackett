@@ -191,16 +191,11 @@ search:
       attribute: value
       optional: true
       default: 0
-    _peers:
+    peers:
       selector: "[name=peers]"
       attribute: value
       optional: true
       default: 0
-    leechers:
-      text: 0
-      filters:
-        - name: subtract
-          args: ["{{ .Result._peers }}", "{{ .Result.seeders }}"]
     downloadvolumefactor:
       selector: "[name=downloadvolumefactor]"
       attribute: value
