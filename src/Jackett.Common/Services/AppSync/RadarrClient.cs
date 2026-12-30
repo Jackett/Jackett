@@ -8,7 +8,8 @@ namespace Jackett.Common.Services.AppSync
 {
     public class RadarrClient : ServarrClientBase
     {
-        public RadarrClient()
+        public RadarrClient(RuntimeSettings runtimeSettings)
+            : base(runtimeSettings)
         {
         }
 

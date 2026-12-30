@@ -127,6 +127,10 @@ var api = {
 	    return this.sendAppRequest('POST', appId + "/preview", null, callback);
 	},
 
+	previewAppUpdate: function(appId, app) {
+	    return this.sendAppRequest('POST', appId + "/preview-update", app);
+	},
+
 	syncApp: function(appId, callback) {
 	    return this.sendAppRequest('POST', appId + "/sync", null, callback);
 	},

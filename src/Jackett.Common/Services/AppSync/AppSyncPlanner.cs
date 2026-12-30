@@ -29,13 +29,20 @@ namespace Jackett.Common.Services.AppSync
 
             var excludedIds = new HashSet<string>(
                 app.ExcludedIndexers.Select(id => ResolveId(id, currentIds)), StringComparer.OrdinalIgnoreCase);
+            var unmatchedIds = new HashSet<string>(
+                loadedIndexers.Where(i => i.IsConfigured && !HasMatchingCategories(app, defaults, i)).Select(i => i.Id),
+                StringComparer.OrdinalIgnoreCase);
+
+            // the ones that are going to be deleted are added below
             plan.Actions.AddRange(
-                loadedIndexers.Where(i => i.IsConfigured && !excludedIds.Contains(i.Id))
+                loadedIndexers.Where(i => i.IsConfigured && !excludedIds.Contains(i.Id) &&
+                                          !(unmatchedIds.Contains(i.Id) && remotes[i.Id].Any(m => m.IsOwned)))
                               .OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase)
                               .Select(i => PlanIndexer(app, defaults, i, remotes[i.Id].ToList(), apiKeyHash)));
 
             var keptIds = new HashSet<string>(
-                loadedIndexers.Where(i => (i.IsConfigured || i.HasSavedConfig) && !excludedIds.Contains(i.Id)).Select(i => i.Id),
+                loadedIndexers.Where(i => (i.IsConfigured || i.HasSavedConfig) &&
+                                          !excludedIds.Contains(i.Id) && !unmatchedIds.Contains(i.Id)).Select(i => i.Id),
                 StringComparer.OrdinalIgnoreCase);
             plan.Actions.AddRange(
                 remotes.Where(group => !keptIds.Contains(group.Key))
@@ -65,29 +72,34 @@ namespace Jackett.Common.Services.AppSync
         }
 
         public static List<int> GetAppCategories(AppSyncApp app, AppSyncCategories defaults,
-                                                 IEnumerable<int> indexerCategories)
+                                                 IEnumerable<int> indexerCategories) =>
+            GetMatchingCategories(app.SyncCategories ?? defaults.DefaultCategories, indexerCategories);
+
+        private static List<int> GetAnimeCategories(AppSyncApp app, AppSyncCategories defaults,
+                                                    IEnumerable<int> indexerCategories)
         {
-            var wanted = app.SyncCategories ?? defaults.DefaultCategories;
+            var wanted = app.SyncAnimeCategories ?? defaults.DefaultAnimeCategories;
+            return wanted == null ? null : GetMatchingCategories(wanted, indexerCategories);
+        }
+
+        private static List<int> GetMatchingCategories(IReadOnlyCollection<int> wanted, IEnumerable<int> indexerCategories)
+        {
             var categories = indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
 
             // Most indexers have Other, so alone it does not mean that the indexer is useful for the app
             return categories.All(IsOther) && !wanted.All(IsOther) ? new List<int>() : categories;
         }
 
-        private static List<int> GetAnimeCategories(AppSyncApp app, AppSyncCategories defaults,
-                                                    IEnumerable<int> indexerCategories)
-        {
-            var wanted = app.SyncAnimeCategories ?? defaults.DefaultAnimeCategories;
-            return wanted == null ? null : indexerCategories.Intersect(wanted).OrderBy(c => c).ToList();
-        }
+        private static bool HasMatchingCategories(AppSyncApp app, AppSyncCategories defaults, AppSyncLocalIndexer indexer) =>
+            GetAppCategories(app, defaults, indexer.Categories).Count > 0 ||
+            GetAnimeCategories(app, defaults, indexer.Categories)?.Count > 0;
 
         private static bool IsOther(int category) => category >= 8000 && category < 9000;
 
         private static AppSyncAction PlanIndexer(AppSyncApp app, AppSyncCategories defaults,
                                                  AppSyncLocalIndexer indexer, IReadOnlyCollection<RemoteMatch> matches, string apiKeyHash)
         {
-            var categories = GetAppCategories(app, defaults, indexer.Categories);
-            if (categories.Count == 0)
+            if (!HasMatchingCategories(app, defaults, indexer))
             {
                 return new AppSyncAction
                 {
@@ -105,14 +117,17 @@ namespace Jackett.Common.Services.AppSync
                 Name = name,
                 OwnedName = name,
                 BaseUrl = $"{GetIndexersUrl(app)}{indexer.Id}/results/torznab/",
-                Categories = categories,
-                AnimeCategories = GetAnimeCategories(app, defaults, indexer.Categories)
+                Categories = GetAppCategories(app, defaults, indexer.Categories),
+                AnimeCategories = GetAnimeCategories(app, defaults, indexer.Categories),
+                Settings = app.IndexerSettings
             };
 
             if (matches.Count == 0)
                 return action;
 
-            var owned = matches.Where(m => m.IsOwned).OrderBy(m => m.Remote.Id).FirstOrDefault();
+            // by length first, so the numeric IDs are in order
+            var owned = matches.Where(m => m.IsOwned).OrderBy(m => m.Remote.Id.Length)
+                               .ThenBy(m => m.Remote.Id, StringComparer.Ordinal).FirstOrDefault();
             if (owned == null)
             {
                 var existing = matches.First().Remote;
@@ -144,7 +159,12 @@ namespace Jackett.Common.Services.AppSync
             owned.Record.ApiKeyHash != apiKeyHash ||
             owned.Remote.BaseUrl.TrimEnd('/') != wanted.BaseUrl.TrimEnd('/') ||
             !SameCategories(owned.Remote.Categories, wanted.Categories) ||
-            (wanted.AnimeCategories != null && !SameCategories(owned.Remote.AnimeCategories, wanted.AnimeCategories));
+            (wanted.AnimeCategories != null && !SameCategories(owned.Remote.AnimeCategories, wanted.AnimeCategories)) ||
+            !HasSettings(owned.Remote.Settings, wanted.Settings);
+
+        private static bool HasSettings(AppSyncIndexerSettings current, AppSyncIndexerSettings wanted) =>
+            (wanted.MinimumSeeders == null || wanted.MinimumSeeders == current.MinimumSeeders) &&
+            (wanted.SeedRatio == null || wanted.SeedRatio == current.SeedRatio);
 
         private static bool SameCategories(IEnumerable<int> current, IEnumerable<int> wanted) =>
             new HashSet<int>(current ?? Enumerable.Empty<int>()).SetEquals(wanted);

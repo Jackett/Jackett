@@ -44,7 +44,7 @@ namespace Jackett.Test.Common.Services.AppSync
         [SetUp]
         public void SetUp()
         {
-            _client = new FakeAppSyncClient(new SonarrClient());
+            _client = new FakeAppSyncClient(new SonarrClient(new RuntimeSettings()));
             _indexers = new FakeIndexerManager();
             _configuration = new FakeConfigurationService();
             _serverConfig = new ServerConfig(new RuntimeSettings()) { APIKey = JackettKey };
@@ -100,6 +100,8 @@ namespace Jackett.Test.Common.Services.AppSync
             AssertInvalid(r => r.JackettUrl = "jackett:9117");
             AssertInvalid(r => r.JackettUrl = "http://jackett:9117/?a=b");
             AssertInvalid(r => r.Type = (AppSyncAppType)9);
+            AssertInvalid(r => r.IndexerSettings = new AppSyncIndexerSettings { MinimumSeeders = -1 });
+            AssertInvalid(r => r.IndexerSettings = new AppSyncIndexerSettings { SeedRatio = 0 });
             Assert.IsEmpty(_service.GetApps());
         }
 
@@ -146,6 +148,7 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.Throws<KeyNotFoundException>(() => _service.DeleteApp("x"));
             Assert.ThrowsAsync<KeyNotFoundException>(() => _service.SyncAsync("x"));
             Assert.ThrowsAsync<KeyNotFoundException>(() => _service.PreviewAsync("x"));
+            Assert.ThrowsAsync<KeyNotFoundException>(() => _service.PreviewUpdateAsync("x", Request()));
         }
 
         [Test]
@@ -378,10 +381,10 @@ namespace Jackett.Test.Common.Services.AppSync
             _client.OnRead = _ => throw new AppSyncException($"Failed {JackettKey} {AppKey}", new Exception(AppKey));
             _client.OnTest = _client.OnRead;
 
-            var preview = Assert.ThrowsAsync<AppSyncException>(() => _service.PreviewAsync(id));
+            var preview = await _service.PreviewAsync(id);
             var test = Assert.ThrowsAsync<AppSyncException>(() => _service.TestConnectionAsync(Request()));
 
-            Assert.AreEqual("Failed (removed) (removed)", preview.Message);
+            Assert.AreEqual("Failed (removed) (removed)", preview.Error);
             Assert.AreEqual("Failed (removed) (removed)", test.Message);
             Assert.IsNull(test.InnerException);
         }
@@ -393,9 +396,9 @@ namespace Jackett.Test.Common.Services.AppSync
             _indexers.Add("foo", 5000);
             _client.OnRead = _ => throw new AppSyncException(new string('x', 1995) + AppKey + new string('y', 5000));
 
-            var error = Assert.ThrowsAsync<AppSyncException>(() => _service.PreviewAsync(id));
+            var preview = await _service.PreviewAsync(id);
 
-            Assert.AreEqual(new string('x', 1995) + "(remo...", error.Message);
+            Assert.AreEqual(new string('x', 1995) + "(remo...", preview.Error);
         }
 
         [Test]
@@ -434,6 +437,47 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual(AppSyncActionType.Create, preview.Indexers.Single().Action);
             Assert.AreEqual(0, _client.Writes);
             Assert.AreEqual(json, _configuration.Json);
+        }
+
+        [Test]
+        public async Task PreviewsAnUpdateWithoutSavingItAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var request = Request();
+            var id = await AddEnabledAppAsync(request);
+            await _service.SyncAsync(id);
+            var saved = _configuration.Json;
+
+            request.ApiKey = "";
+            request.SyncCategories = new List<int> { 5040 };
+            var preview = await _service.PreviewUpdateAsync(id, request);
+
+            Assert.AreEqual(AppSyncActionType.Delete, preview.Indexers.Single().Action);
+            Assert.AreEqual(saved, _configuration.Json);
+            Assert.AreEqual(1, _client.Remotes.Count);
+
+            request.Url = "http://other:8989";
+            Assert.ThrowsAsync<ArgumentException>(() => _service.PreviewUpdateAsync(id, request));
+        }
+
+        [Test]
+        public async Task RequestedSyncIsShownBeforeItStartsAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var request = Request();
+            var id = await AddEnabledAppAsync(request);
+            Assert.IsTrue(_service.GetApps().Single().IsSyncing);
+
+            await _service.SyncAsync(id);
+            Assert.IsFalse(_service.GetApps().Single().IsSyncing);
+
+            request.Enabled = false;
+            _service.UpdateApp(id, request);
+            Assert.IsFalse(_service.GetApps().Single().IsSyncing);
+
+            request.Enabled = true;
+            _service.UpdateApp(id, request);
+            Assert.IsTrue(_service.GetApps().Single().IsSyncing);
         }
 
         [Test]
@@ -661,6 +705,62 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
+        public async Task TheOnesThatFailedAreRetriedAfterTheRestAsync()
+        {
+            _indexers.Add("a", 5000);
+            _client.OnWrite = _ => throw new AppSyncException("Failed");
+            var id = await AddEnabledAppAsync(Request());
+            await _service.SyncAsync(id);
+
+            _indexers.Add("b", 5000);
+            var written = new List<string>();
+            _client.OnWrite = action =>
+            {
+                written.Add(action.IndexerId);
+                return Task.CompletedTask;
+            };
+            await _service.SyncAsync(id);
+
+            Assert.AreEqual(new[] { "b", "a" }, written);
+        }
+
+        [Test]
+        public async Task FollowsTheIdThatChangesInAnUpdateAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var request = Request();
+            var id = await AddEnabledAppAsync(request);
+            await _service.SyncAsync(id);
+
+            _client.OnUpdate = remote => remote.Id = remote.Name;
+            request.NameSuffix = "[J]";
+            _service.UpdateApp(id, request);
+            await _service.SyncAsync(id);
+
+            Assert.AreEqual("foo [J]", SavedApp().OwnedIndexers.Single().RemoteId);
+            await _service.SyncAsync(id);
+            Assert.AreEqual(AppSyncActionType.UpToDate, LastResult().Indexers.Single().Action);
+        }
+
+        [Test]
+        public async Task SavesAndSendsTheIndexerSettingsAsync()
+        {
+            _indexers.Add("foo", 5000);
+            var request = Request();
+            request.IndexerSettings = new AppSyncIndexerSettings { MinimumSeeders = 0, SeedRatio = 1.5 };
+            var id = await AddEnabledAppAsync(request);
+
+            await _service.SyncAsync(id);
+
+            foreach (var settings in new[] { SavedApp().IndexerSettings, _service.GetApps().Single().IndexerSettings,
+                                             _client.Remotes.Single().Settings })
+            {
+                Assert.AreEqual(0, settings.MinimumSeeders);
+                Assert.AreEqual(1.5, settings.SeedRatio);
+            }
+        }
+
+        [Test]
         public async Task ProgressCountsOnlyTheChangesAsync()
         {
             _indexers.Add("added", 5000);
@@ -706,7 +806,7 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreSame(sync, await Task.WhenAny(sync, Task.Delay(5000)));
             Assert.AreEqual(1, _client.Writes);
             app = _service.GetApps().Single();
-            Assert.IsFalse(app.IsSyncing);
+            Assert.IsTrue(app.IsSyncing, "the edit requests another sync");
             Assert.IsNull(app.Progress);
             Assert.IsNull(app.LastResult);
 
@@ -771,7 +871,12 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         private AppSyncService CreateService(TimeSpan delay) =>
-            new AppSyncService(new[] { _client, new FakeAppSyncClient(new RadarrClient()), new FakeAppSyncClient(new LidarrClient()) },
+            new AppSyncService(new[]
+                               {
+                                   _client,
+                                   new FakeAppSyncClient(new RadarrClient(new RuntimeSettings())),
+                                   new FakeAppSyncClient(new LidarrClient(new RuntimeSettings()))
+                               },
                                _indexers, _indexers, _configuration, new FakeProtectionService(), _serverConfig,
                                _logFactory.GetLogger("test"), delay);
 
@@ -811,6 +916,7 @@ namespace Jackett.Test.Common.Services.AppSync
             public Func<AppSyncConnection, Task> OnTest { get; set; }
             public Func<AppSyncConnection, Task> OnRead { get; set; }
             public Func<AppSyncAction, Task> OnWrite { get; set; }
+            public Action<AppSyncRemoteIndexer> OnUpdate { get; set; }
             public bool HangWrites { get; set; }
             public int Reads { get; private set; }
             public int Writes { get; private set; }
@@ -849,11 +955,13 @@ namespace Jackett.Test.Common.Services.AppSync
                 return Apply(AddRemote(action.Name, null), action).Id;
             }
 
-            public async Task UpdateIndexerAsync(AppSyncConnection connection, AppSyncAction action, string jackettApiKey,
-                                                 CancellationToken cancellationToken = default)
+            public async Task<string> UpdateIndexerAsync(AppSyncConnection connection, AppSyncAction action,
+                                                         string jackettApiKey, CancellationToken cancellationToken = default)
             {
                 await WriteAsync(action, jackettApiKey, cancellationToken);
-                Apply(Remotes.Single(r => r.Id == action.RemoteId), action);
+                var remote = Apply(Remotes.Single(r => r.Id == action.RemoteId), action);
+                OnUpdate?.Invoke(remote);
+                return remote.Id;
             }
 
             public async Task DeleteIndexerAsync(AppSyncConnection connection, AppSyncAction action,
@@ -869,6 +977,7 @@ namespace Jackett.Test.Common.Services.AppSync
                 remote.BaseUrl = action.BaseUrl;
                 remote.Categories = action.Categories;
                 remote.AnimeCategories = action.AnimeCategories;
+                remote.Settings = action.Settings;
                 return remote;
             }
 

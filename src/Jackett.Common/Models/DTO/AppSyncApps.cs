@@ -17,6 +17,7 @@ namespace Jackett.Common.Models.DTO
         public List<string> ExcludedIndexers { get; set; }
         public List<int> SyncCategories { get; set; }
         public List<int> SyncAnimeCategories { get; set; }
+        public AppSyncIndexerSettings IndexerSettings { get; set; }
     }
 
     public class AppSyncProgress
@@ -40,6 +41,7 @@ namespace Jackett.Common.Models.DTO
         public List<string> ExcludedIndexers { get; set; }
         public List<int> SyncCategories { get; set; }
         public List<int> SyncAnimeCategories { get; set; }
+        public AppSyncIndexerSettings IndexerSettings { get; set; }
         public bool IsSyncing { get; set; }
         public AppSyncProgress Progress { get; set; }
         public AppSyncRunResult LastResult { get; set; }

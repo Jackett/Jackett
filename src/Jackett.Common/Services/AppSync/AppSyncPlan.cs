@@ -26,6 +26,7 @@ namespace Jackett.Common.Services.AppSync
         public string BaseUrl { get; set; }
         public IReadOnlyCollection<int> Categories { get; set; } = Array.Empty<int>();
         public IReadOnlyCollection<int> AnimeCategories { get; set; } = Array.Empty<int>();
+        public AppSyncIndexerSettings Settings { get; set; } = new AppSyncIndexerSettings();
     }
 
     public class AppSyncAction
@@ -43,6 +44,7 @@ namespace Jackett.Common.Services.AppSync
         public string BaseUrl { get; set; }
         public IReadOnlyCollection<int> Categories { get; set; }
         public IReadOnlyCollection<int> AnimeCategories { get; set; }
+        public AppSyncIndexerSettings Settings { get; set; } = new AppSyncIndexerSettings();
     }
 
     public class AppSyncPlan

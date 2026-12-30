@@ -424,3 +424,11 @@ input#searchquery {
     margin-bottom: 0;
     overflow-wrap: anywhere;
 }
+
+.app-confirm-backdrop {
+    z-index: 1055;
+}
+
+.app-confirm-modal {
+    z-index: 1060;
+}

@@ -82,6 +82,10 @@ namespace Jackett.Server.Controllers
         [HttpPost("{id}/preview")]
         public async Task<AppSyncRunResult> PreviewAsync(string id) => await _appSyncService.PreviewAsync(id);
 
+        [HttpPost("{id}/preview-update")]
+        public async Task<AppSyncRunResult> PreviewUpdateAsync(string id, [FromBody] AppSyncAppRequest request) =>
+            await _appSyncService.PreviewUpdateAsync(id, request);
+
         [HttpPost("{id}/sync")]
         public async Task<IActionResult> SyncAsync(string id)
         {

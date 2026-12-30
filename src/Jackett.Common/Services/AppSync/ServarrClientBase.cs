@@ -18,9 +18,10 @@ namespace Jackett.Common.Services.AppSync
     // It does not use the WebClient of the indexers because that one applies the proxy and FlareSolverr settings
     public abstract class ServarrClientBase : IAppSyncClient
     {
-        // The apps test the tracker when an indexer is saved, and it can be slow
         private static readonly TimeSpan _DefaultTimeout = TimeSpan.FromSeconds(15);
-        private static readonly TimeSpan _DefaultSaveTimeout = TimeSpan.FromSeconds(30);
+
+        // The apps test the tracker when an indexer is saved, and FlareSolverr alone can take 55 seconds
+        private static readonly TimeSpan _DefaultSaveTimeout = TimeSpan.FromSeconds(90);
 
         // Far more than what the apps return, only to not exhaust the memory if the URL is wrong or malicious
         private const int MaxResponseSize = 10 * 1024 * 1024;
@@ -29,8 +30,8 @@ namespace Jackett.Common.Services.AppSync
         private readonly TimeSpan _timeout;
         private readonly TimeSpan _saveTimeout;
 
-        protected ServarrClientBase()
-            : this(CreateHandler(), _DefaultTimeout, _DefaultSaveTimeout)
+        protected ServarrClientBase(RuntimeSettings runtimeSettings)
+            : this(CreateHandler(runtimeSettings), _DefaultTimeout, _DefaultSaveTimeout)
         {
         }
 
@@ -102,8 +103,8 @@ namespace Jackett.Common.Services.AppSync
             return GetId(created);
         }
 
-        public async Task UpdateIndexerAsync(AppSyncConnection connection, AppSyncAction action, string jackettApiKey,
-                                             CancellationToken cancellationToken = default)
+        public async Task<string> UpdateIndexerAsync(AppSyncConnection connection, AppSyncAction action, string jackettApiKey,
+                                                     CancellationToken cancellationToken = default)
         {
             var indexer = await FindUnchangedIndexerAsync(connection, action, cancellationToken).ConfigureAwait(false) ??
                           throw new AppSyncException($"The indexer no longer exists in {Type}");
@@ -113,6 +114,7 @@ namespace Jackett.Common.Services.AppSync
 
             var path = GetSavePath(connection, $"indexer/{action.RemoteId}");
             await SendAsync(connection, HttpMethod.Put, path, indexer, cancellationToken).ConfigureAwait(false);
+            return action.RemoteId;
         }
 
         public async Task DeleteIndexerAsync(AppSyncConnection connection, AppSyncAction action,
@@ -132,7 +134,12 @@ namespace Jackett.Common.Services.AppSync
                 Id = GetId(indexer),
                 Name = GetString(indexer["name"]),
                 BaseUrl = GetBaseUrl(indexer),
-                Categories = GetCategories(indexer, "categories")
+                Categories = GetCategories(indexer, "categories"),
+                Settings = new AppSyncIndexerSettings
+                {
+                    MinimumSeeders = (int?)GetNumber(FindField(indexer, "minimumSeeders")?["value"]),
+                    SeedRatio = GetNumber(FindField(indexer, "seedCriteria.seedRatio")?["value"])
+                }
             };
 
         protected virtual void SetFields(AppSyncConnection connection, JObject indexer, AppSyncAction action,
@@ -142,6 +149,12 @@ namespace Jackett.Common.Services.AppSync
             SetField(indexer, "apiPath", "/api");
             SetField(indexer, "apiKey", jackettApiKey);
             SetField(indexer, "categories", new JArray(action.Categories));
+
+            var settings = action.Settings;
+            if (settings.MinimumSeeders != null)
+                SetField(indexer, "minimumSeeders", settings.MinimumSeeders);
+            if (settings.SeedRatio != null)
+                SetField(indexer, "seedCriteria.seedRatio", settings.SeedRatio);
         }
 
         protected virtual string GetSavePath(AppSyncConnection connection, string path) => $"{path}?forceSave=true";
@@ -268,14 +281,19 @@ namespace Jackett.Common.Services.AppSync
             }
         }
 
-        private static HttpClientHandler CreateHandler() =>
-            new HttpClientHandler
+        private static HttpClientHandler CreateHandler(RuntimeSettings runtimeSettings)
+        {
+            var handler = new HttpClientHandler
             {
                 UseProxy = false,
                 UseCookies = false,
                 // a redirect could send the API key to another host
                 AllowAutoRedirect = false
             };
+            if (runtimeSettings.IgnoreSslErrors == true)
+                handler.ServerCertificateCustomValidationCallback = (request, certificate, chain, errors) => true;
+            return handler;
+        }
 
         private Uri GetUri(AppSyncConnection connection, string path)
         {
@@ -335,6 +353,9 @@ namespace Jackett.Common.Services.AppSync
 
         private string GetId(JObject indexer) =>
             indexer["id"] is { Type: JTokenType.Integer } id ? (string)id : throw UnexpectedResponse();
+
+        private static double? GetNumber(JToken token) =>
+            token?.Type == JTokenType.Integer || token?.Type == JTokenType.Float ? (double?)token : null;
 
         private static string GetString(JToken token) => token?.Type == JTokenType.String ? (string)token : null;
     }

@@ -1038,7 +1038,11 @@ Jackett can add its configured indexers to Sonarr, Radarr and Lidarr, and keep t
 
 3. Click **Enable and sync**
 
-All the enabled apps are synced when Jackett starts, when an indexer changes and every 6 hours. Only the indexers with categories that the app supports are added. The categories can be changed in **Sync categories** and, for Sonarr, **Sync anime categories**. The changes made to them in the app are replaced in the next sync.
+All the enabled apps are synced when Jackett starts, when an indexer changes and every 6 hours. Only the indexers with categories that the app supports are added. The categories can be changed in **Sync categories** and, for Sonarr, **Sync anime categories**. The changes made to them in the app are replaced in the next sync. An indexer added by Jackett is removed from the app when it no longer has any of the selected categories.
+
+**Minimum seeders** and **Seed ratio** are applied to all the indexers added by Jackett. Leave them empty to set them per indexer in the app.
+
+If the app uses HTTPS with a self-signed certificate, start Jackett with `--IgnoreSslErrors=true`. This also applies to the connections with the trackers.
 
 **Removing Indexers:**
 

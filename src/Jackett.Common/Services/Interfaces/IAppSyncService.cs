@@ -24,6 +24,8 @@ namespace Jackett.Common.Services.Interfaces
 
         Task<AppSyncRunResult> PreviewAsync(string id);
 
+        Task<AppSyncRunResult> PreviewUpdateAsync(string id, AppSyncAppRequest request);
+
         Task SyncAsync(string id);
 
         Task SyncAllAsync();

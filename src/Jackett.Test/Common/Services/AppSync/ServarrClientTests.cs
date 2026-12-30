@@ -117,7 +117,10 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual(OldUrl, indexers[0].BaseUrl);
             Assert.AreEqual(new[] { 5000, 5070 }, indexers[0].Categories);
             Assert.AreEqual(new[] { 5070 }, indexers[0].AnimeCategories);
+            Assert.AreEqual(3, indexers[0].Settings.MinimumSeeders);
+            Assert.IsNull(indexers[0].Settings.SeedRatio);
             Assert.IsNull(indexers[1].BaseUrl);
+            Assert.IsNull(indexers[1].Settings.MinimumSeeders);
             Assert.IsEmpty(indexers[1].Categories);
         }
 
@@ -189,7 +192,7 @@ namespace Jackett.Test.Common.Services.AppSync
             _handler.Reply(HttpStatusCode.OK, current);
             _handler.Reply(HttpStatusCode.Accepted, "");
 
-            await _client.UpdateIndexerAsync(Connection(), Action("7"), JackettKey);
+            Assert.AreEqual("7", await _client.UpdateIndexerAsync(Connection(), Action("7"), JackettKey));
 
             Assert.AreEqual("GET http://sonarr:8989/api/v3/indexer/7", _handler.Requests[0].Line);
             Assert.AreEqual("PUT http://sonarr:8989/api/v3/indexer/7?forceSave=true", _handler.Requests[1].Line);
@@ -223,6 +226,22 @@ namespace Jackett.Test.Common.Services.AppSync
             Assert.AreEqual(NewUrl, (string)Field(body, "baseUrl"));
             Assert.AreEqual(4, (int)body["downloadClientId"]);
             Assert.IsFalse(body["fields"].Any(f => (string)f["name"] == "animeCategories"));
+        }
+
+        [Test]
+        public async Task SendsTheManagedSettingsAsync()
+        {
+            _handler.Reply(HttpStatusCode.OK, Indexer(7, OldUrl, 5030));
+            _handler.Reply(HttpStatusCode.Accepted, "");
+            var action = Action("7");
+            action.Settings = new AppSyncIndexerSettings { MinimumSeeders = 0, SeedRatio = 1.5 };
+
+            await _client.UpdateIndexerAsync(Connection(), action, JackettKey);
+
+            var body = JObject.Parse(_handler.Requests[1].Body);
+            Assert.AreEqual(30, (int)body["priority"]);
+            Assert.AreEqual(0, (int)Field(body, "minimumSeeders"));
+            Assert.AreEqual(1.5, (double)Field(body, "seedCriteria.seedRatio"));
         }
 
         [Test]
@@ -356,6 +375,7 @@ namespace Jackett.Test.Common.Services.AppSync
         public void CanBeCreatedByTheContainer()
         {
             var builder = new ContainerBuilder();
+            builder.RegisterInstance(new RuntimeSettings());
             builder.RegisterAssemblyTypes(typeof(ServarrClientBase).Assembly).AssignableTo<IAppSyncClient>()
                    .AsImplementedInterfaces().SingleInstance();
             using (var container = builder.Build())
@@ -432,7 +452,8 @@ namespace Jackett.Test.Common.Services.AppSync
                     categories.Contains(5070)
                         ? new JObject { ["name"] = "animeCategories", ["value"] = new JArray(5070) }
                         : new JObject { ["name"] = "animeCategories" },
-                    new JObject { ["name"] = "minimumSeeders", ["value"] = 3 })
+                    new JObject { ["name"] = "minimumSeeders", ["value"] = 3 },
+                    new JObject { ["name"] = "seedCriteria.seedRatio" })
             };
 
         private class FakeRequest

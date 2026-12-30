@@ -9,7 +9,8 @@ namespace Jackett.Common.Services.AppSync
 {
     public class SonarrClient : ServarrClientBase
     {
-        public SonarrClient()
+        public SonarrClient(RuntimeSettings runtimeSettings)
+            : base(runtimeSettings)
         {
         }
 

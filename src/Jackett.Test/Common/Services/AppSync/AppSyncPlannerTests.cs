@@ -314,9 +314,60 @@ namespace Jackett.Test.Common.Services.AppSync
         }
 
         [Test]
-        public void KeepsOwnedIndexerThatLosesItsCategories() =>
-            AssertAll(AppSyncActionType.NoMatchingCategories,
-                      Build(App(Owned("foo", 7)), new[] { Local("foo", 2000) }, Remote(7, "foo", 5000)));
+        public void DeletesOnlyTheOwnedIndexerThatLosesItsCategories()
+        {
+            var manual = Remote(1, "foo", 5000);
+
+            var plan = Build(App(Owned("foo", 7)), new[] { Local("foo", 2000) }, manual, Remote(7, "foo", 5000));
+
+            AssertAction(plan.Actions.Single(), AppSyncActionType.Delete, "foo", 7);
+        }
+
+        [Test]
+        public void AnimeCategoriesAreEnough()
+        {
+            var app = App();
+            app.SyncCategories = new List<int> { 5030, 5040 };
+
+            var action = Build(app, new[] { Local("foo", 5000, 5070, 8000) }).Actions.Single();
+
+            Assert.AreEqual(AppSyncActionType.Create, action.Type);
+            Assert.IsEmpty(action.Categories);
+            Assert.AreEqual(new[] { 5070 }, action.AnimeCategories);
+
+            app.SyncAnimeCategories = new List<int> { 5070, 8000 };
+            AssertAll(AppSyncActionType.NoMatchingCategories, Build(app, new[] { Local("foo", 5000, 8000) }));
+        }
+
+        [TestCase(null, null, false)]
+        [TestCase(1, 1.5, false)]
+        [TestCase(5, null, true)]
+        [TestCase(null, 2.0, true)]
+        public void UpdatesWhenTheManagedSettingsChange(int? minimumSeeders, double? seedRatio, bool isUpdate)
+        {
+            var app = App(Owned("foo", 7));
+            app.IndexerSettings = new AppSyncIndexerSettings
+            {
+                MinimumSeeders = minimumSeeders,
+                SeedRatio = seedRatio
+            };
+            var remote = Remote(7, "foo", 5000);
+            remote.Settings = new AppSyncIndexerSettings { MinimumSeeders = 1, SeedRatio = 1.5 };
+
+            var action = Build(app, new[] { Local("foo", 5000) }, remote).Actions.Single();
+
+            AssertAction(action, isUpdate ? AppSyncActionType.Update : AppSyncActionType.UpToDate, "foo", 7);
+            Assert.AreSame(app.IndexerSettings, action.Settings);
+        }
+
+        [Test]
+        public void ManagesTheOldestOfSeveralOwnedIndexers()
+        {
+            var plan = Build(App(Owned("foo", 10), Owned("foo", 9)), new[] { Local("foo", 5000) },
+                             Remote(10, "foo", 5000), Remote(9, "foo", 5000));
+
+            AssertAction(plan.Actions.Single(), AppSyncActionType.UpToDate, "foo", 9);
+        }
 
         [Test]
         public void RecreatesOwnedIndexerDeletedInTheApp()
@@ -428,7 +479,9 @@ namespace Jackett.Test.Common.Services.AppSync
             AppSyncPlanner.BuildPlan(app, Defaults(app.Type), loaded, remotes, KeyHash);
 
         private static AppSyncCategories Defaults(AppSyncAppType type) =>
-            new IAppSyncClient[] { new SonarrClient(), new RadarrClient(), new LidarrClient() }.Single(c => c.Type == type).Categories;
+            new IAppSyncClient[]
+                { new SonarrClient(new RuntimeSettings()), new RadarrClient(new RuntimeSettings()), new LidarrClient(new RuntimeSettings()) }
+                .Single(c => c.Type == type).Categories;
 
         private static AppSyncApp App(params AppSyncOwnedIndexer[] owned) => App(AppSyncAppType.Sonarr, owned);
 

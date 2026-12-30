@@ -418,3 +418,11 @@ input#searchquery {
     width: 100%;
     overflow-x: auto;
 }
+
+.app-confirm-backdrop {
+    z-index: 1055;
+}
+
+.app-confirm-modal {
+    z-index: 1060;
+}

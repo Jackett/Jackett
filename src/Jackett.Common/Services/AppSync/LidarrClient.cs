@@ -8,7 +8,8 @@ namespace Jackett.Common.Services.AppSync
 {
     public class LidarrClient : ServarrClientBase
     {
-        public LidarrClient()
+        public LidarrClient(RuntimeSettings runtimeSettings)
+            : base(runtimeSettings)
         {
         }
 

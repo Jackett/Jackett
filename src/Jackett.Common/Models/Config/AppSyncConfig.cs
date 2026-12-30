@@ -39,12 +39,20 @@ namespace Jackett.Common.Models.Config
         // Null to use the default ones
         public List<int> SyncCategories { get; set; }
         public List<int> SyncAnimeCategories { get; set; }
+        public AppSyncIndexerSettings IndexerSettings { get; set; } = new AppSyncIndexerSettings();
         public List<AppSyncOwnedIndexer> OwnedIndexers { get; set; } = new List<AppSyncOwnedIndexer>();
 
         // Sent to the app without knowing yet if it created them, so they do not have a remote ID
         public List<AppSyncOwnedIndexer> PendingIndexers { get; set; } = new List<AppSyncOwnedIndexer>();
 
         public AppSyncRunResult LastResult { get; set; }
+    }
+
+    // Null to not manage them, so the user can set them per indexer in the app
+    public class AppSyncIndexerSettings
+    {
+        public int? MinimumSeeders { get; set; }
+        public double? SeedRatio { get; set; }
     }
 
     public class AppSyncOwnedIndexer

@@ -29,8 +29,8 @@
     <link rel="stylesheet" type="text/css" href="../bootstrap/bootstrap.min.css?changed=2017083001">
     <link rel="stylesheet" type="text/css" href="../animate.css?changed=2017083001">
     <link rel="stylesheet" type="text/css" href="../css/tagify.css?changed=11662">
-    <link rel="stylesheet" type="text/css" href="../custom.css?changed=20261228001" media="only screen and (min-device-width: 480px)">
-    <link rel="stylesheet" type="text/css" href="../custom_mobile.css?changed=20261228001" media="only screen and (max-device-width: 480px)">
+    <link rel="stylesheet" type="text/css" href="../custom.css?changed=20261230001" media="only screen and (min-device-width: 480px)">
+    <link rel="stylesheet" type="text/css" href="../custom_mobile.css?changed=20261230001" media="only screen and (max-device-width: 480px)">
     <link rel="stylesheet" type="text/css" href="../css/jquery.dataTables.min.css?changed=2017083001">
     <link rel="stylesheet" type="text/css" href="../css/bootstrap-multiselect.css?changed=20230107001" />
     <link rel="stylesheet" type="text/css" href="../css/font-awesome.min.css?changed=2017083001">
@@ -901,7 +901,7 @@
                                 <div class="app-categories">
                                     <select id="app-categories" multiple="multiple"></select>
                                 </div>
-                                <p class="help-block">Each indexer gets the ones it supports. If you change them in the app, the next sync restores the ones selected here.</p>
+                                <p class="help-block">Each indexer gets the ones it supports, and is removed from the app if it supports none. If you change them in the app, the next sync restores the ones selected here.</p>
                             </div>
                             <div id="app-anime-categories-group" class="form-group">
                                 <label for="app-anime-categories">Sync anime categories</label>
@@ -909,6 +909,19 @@
                                     <select id="app-anime-categories" multiple="multiple"></select>
                                 </div>
                                 <p class="help-block">Used by Sonarr for the series of type Anime.</p>
+                            </div>
+                            <div class="form-group">
+                                <div class="row">
+                                    <div class="col-xs-6">
+                                        <label for="app-minimum-seeders">Minimum seeders</label>
+                                        <input id="app-minimum-seeders" class="form-control" type="number" min="0" value="{{app.IndexerSettings.MinimumSeeders}}">
+                                    </div>
+                                    <div class="col-xs-6">
+                                        <label for="app-seed-ratio">Seed ratio</label>
+                                        <input id="app-seed-ratio" class="form-control" type="number" min="0.01" step="0.01" value="{{app.IndexerSettings.SeedRatio}}">
+                                    </div>
+                                </div>
+                                <p class="help-block">Applied to all the indexers of Jackett in the app. Leave them empty to set them per indexer in the app.</p>
                             </div>
                             <div class="form-group">
                                 <label for="app-excluded">Excluded indexers</label>
@@ -961,6 +974,36 @@
                         <button type="button" class="btn btn-danger app-delete-confirm">
                             <span class="glyphicon glyphicon-trash" aria-hidden="true"></span> Delete
                         </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <script id="app-confirm-modal" type="text/x-handlebars-template">
+        <div class="app-confirm-modal modal fade" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                        <h4 class="modal-title">{{#if error}}Continue without checking {{name}}?{{else}}Delete indexers from {{name}}?{{/if}}</h4>
+                    </div>
+                    <div class="modal-body">
+                        {{#if error}}
+                        <p>Unable to check if any indexer will be deleted:</p>
+                        <div class="alert alert-danger" role="alert">{{error}}</div>
+                        {{else}}
+                        <p>These indexers will be deleted in the next sync:</p>
+                        <ul>
+                            {{#each indexers}}
+                            <li>{{this}}</li>
+                            {{/each}}
+                        </ul>
+                        {{/if}}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-danger app-confirm-continue">Continue</button>
                     </div>
                 </div>
             </div>
@@ -1035,7 +1078,7 @@
         <span class="fa fa-search"></span>
     </script>
 
-    <script type="text/javascript" src="../libs/api.js?changed=20261228002"></script>
-    <script type="text/javascript" src="../custom.js?changed=20261228005"></script>
+    <script type="text/javascript" src="../libs/api.js?changed=20261230001"></script>
+    <script type="text/javascript" src="../custom.js?changed=20261230003"></script>
 </body>
 </html>

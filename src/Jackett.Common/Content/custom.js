@@ -1543,7 +1543,15 @@ function displayApps() {
         api.syncApp(app.Id, watchApps).fail(notifyAppError);
         watchApps();
     });
-    onClick(".app-button-enable", enableApp);
+    onClick(".app-button-enable", function (app, button) {
+        button.prop("disabled", true);
+        confirmDeletedIndexers(app.Id, getEnableRequest(app)).done(function (isConfirmed) {
+            if (isConfirmed)
+                enableApp(app);
+        }).fail(notifyAppError).always(function () {
+            button.prop("disabled", false);
+        });
+    });
     onClick(".app-button-preview", previewApp);
     onClick(".app-button-results", function (app) {
         displayAppResults(app, app.LastResult, false);
@@ -1564,8 +1572,8 @@ function notifyAppError(xhr) {
     doNotify($("<div>").text(getAppError(xhr)).html(), "danger", "glyphicon glyphicon-alert");
 }
 
-function enableApp(app) {
-    api.updateApp(app.Id, {
+function getEnableRequest(app) {
+    return {
         Name: app.Name,
         Type: app.Type,
         Url: app.Url,
@@ -1574,8 +1582,59 @@ function enableApp(app) {
         ExcludedIndexers: app.ExcludedIndexers,
         SyncCategories: app.SyncCategories,
         SyncAnimeCategories: app.SyncAnimeCategories,
+        IndexerSettings: app.IndexerSettings,
         Enabled: true
-    }, function () {
+    };
+}
+
+// The sync starts by itself after the app is saved, so this is the last chance to cancel it
+function confirmDeletedIndexers(appId, request) {
+    if (!request.Enabled)
+        return $.when(true);
+
+    return api.previewAppUpdate(appId, request).then(function (result) {
+        var names = result.Indexers.filter(i => i.Action == "Delete").map(i => i.Name);
+        return (!result.Error && names.length == 0) || displayAppConfirm({
+            name: request.Name,
+            error: result.Error,
+            indexers: names
+        });
+    });
+}
+
+function displayAppConfirm(context) {
+    var confirmTemplate = Handlebars.compile($("#app-confirm-modal").html());
+    var dialog = $(confirmTemplate(context));
+    var result = $.Deferred();
+    var isConfirmed = false;
+    var parent = $(".modal.in");
+
+    // Bootstrap doesn't support stacked modals, so the alignment, the scroll and the focus are handled here
+    if (parent.length > 0) {
+        dialog.css({
+            left: parent.css("padding-left"),
+            right: parent[0].offsetWidth - parent[0].clientWidth + parseFloat(parent.css("padding-right"))
+        });
+    }
+    dialog.find(".app-confirm-continue").click(function () {
+        isConfirmed = true;
+        dialog.modal("hide");
+    });
+    dialog.on("hidden.bs.modal", function () {
+        dialog.remove();
+        $("body").toggleClass("modal-open", parent.length > 0);
+        parent.focus();
+        result.resolve(isConfirmed);
+    });
+
+    $("#modals").append(dialog);
+    dialog.modal("show");
+    dialog.data("bs.modal").$backdrop.addClass("app-confirm-backdrop");
+    return result.promise();
+}
+
+function enableApp(app) {
+    api.updateApp(app.Id, getEnableRequest(app), function () {
         doNotify("App enabled. The sync starts in a few seconds.", "success", "glyphicon glyphicon-ok");
         watchApps();
     }).fail(notifyAppError);
@@ -1630,7 +1689,7 @@ function displayAppResults(app, result, isPreview) {
                 text: indexer.Error ? "Error" : (isPreview ? texts.preview : texts.done)
             }, indexer);
         }),
-        can_enable: isPreview && !app.Enabled
+        can_enable: isPreview && !app.Enabled && !result.Error
     }));
 
     dialog.find(".app-results-enable").click(function () {
@@ -1675,6 +1734,11 @@ function displayAppSetup(app) {
 
     function getValue(id) {
         return dialog.find(id).val().trim();
+    }
+
+    function getNumber(id) {
+        var value = getValue(id);
+        return value === "" ? null : Number(value);
     }
 
     var appCategories = null;
@@ -1728,6 +1792,10 @@ function displayAppSetup(app) {
             ExcludedIndexers: (dialog.find("#app-excluded").val() || []).concat(hiddenExcludedIds),
             SyncCategories: getCategories("#app-categories", "SyncCategories", "DefaultCategories"),
             SyncAnimeCategories: getCategories("#app-anime-categories", "SyncAnimeCategories", "DefaultAnimeCategories"),
+            IndexerSettings: {
+                MinimumSeeders: getNumber("#app-minimum-seeders"),
+                SeedRatio: getNumber("#app-seed-ratio")
+            },
             Enabled: dialog.find("#app-enabled").is(":checked")
         };
     }
@@ -1798,8 +1866,11 @@ function displayAppSetup(app) {
             }).modal("hide");
             watchApps();
         };
-        send(dialog.find(".app-setup-save"),
-            isNew ? api.addApp(getRequest(), onSuccess) : api.updateApp(app.Id, getRequest(), onSuccess));
+        var request = getRequest();
+        send(dialog.find(".app-setup-save"), isNew
+            ? api.addApp(request, onSuccess)
+            : confirmDeletedIndexers(app.Id, request)
+                .then(isConfirmed => isConfirmed ? api.updateApp(app.Id, request, onSuccess) : null));
     });
 
     $("#modals").html(dialog);

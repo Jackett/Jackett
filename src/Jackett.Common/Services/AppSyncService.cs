@@ -117,15 +117,7 @@ namespace Jackett.Common.Services
             lock (_stateLock)
             {
                 var app = GetApp(id);
-                CheckSavedApiKeyUse(app, request);
-                if (app.Type != request.Type || app.Url != NormalizeUrl(request.Url))
-                    app.PendingIndexers.Clear();
-                if (app.Type != request.Type)
-                    app.OwnedIndexers.Clear();
-                else if (app.Url != NormalizeUrl(request.Url))
-                    app.OwnedIndexers.ForEach(record => record.NeedsConfirmation = true);
-
-                ApplyRequest(app, request);
+                ApplyUpdate(app, request);
                 Save();
                 response = ToResponse(app);
             }
@@ -218,22 +210,34 @@ namespace Jackett.Common.Services
                 .ConfigureAwait(false);
         }
 
-        public async Task<AppSyncRunResult> PreviewAsync(string id)
-        {
-            var app = GetSnapshot(id);
-            var connection = GetConnection(app);
-            var apiKeyHash = HashApiKey(_serverConfig.APIKey);
-            AppSyncPlan plan = null;
-            await CleanseErrorsAsync(
-                connection,
-                async () => plan = await BuildPlanAsync(app, connection, apiKeyHash, _shutdown.Token).ConfigureAwait(false))
-                .ConfigureAwait(false);
+        public Task<AppSyncRunResult> PreviewAsync(string id) => PreviewAsync(GetSnapshot(id));
 
-            return new AppSyncRunResult
+        public Task<AppSyncRunResult> PreviewUpdateAsync(string id, AppSyncAppRequest request)
+        {
+            Validate(request);
+            var app = GetSnapshot(id);
+            ApplyUpdate(app, request);
+            app.JackettUrl ??= GetDefaultJackettUrl();
+            return PreviewAsync(app);
+        }
+
+        private async Task<AppSyncRunResult> PreviewAsync(AppSyncApp app)
+        {
+            var result = new AppSyncRunResult { Date = DateTime.UtcNow };
+            AppSyncConnection connection = null;
+            try
             {
-                Date = DateTime.UtcNow,
-                Indexers = plan.Actions.Select(ToResult).ToList()
-            };
+                connection = GetConnection(app);
+                var plan = await BuildPlanAsync(app, connection, HashApiKey(_serverConfig.APIKey), _shutdown.Token)
+                    .ConfigureAwait(false);
+                result.Indexers = plan.Actions.Select(ToResult).ToList();
+            }
+            catch (AppSyncException e)
+            {
+                result.Error = Cleanse(e.Message, connection?.ApiKey);
+            }
+
+            return result;
         }
 
         public async Task SyncAsync(string id)
@@ -384,6 +388,7 @@ namespace Jackett.Common.Services
                 if (current?.Enabled != true)
                     return;
                 app = Copy(current);
+                _requestedIds.Remove(id);
                 _runningId = id;
                 _runningCancellation = cancellation;
             }
@@ -443,7 +448,11 @@ namespace Jackett.Common.Services
             var client = _clients[app.Type];
             var total = plan.Actions.Count(ChangesTheApp);
             var current = 0;
-            foreach (var action in plan.Actions)
+
+            // the ones that failed may take long to fail again, so the rest do not wait for them
+            var failedIds = new HashSet<string>(
+                app.LastResult?.Indexers.Where(i => i.Error != null).Select(i => i.IndexerId) ?? Enumerable.Empty<string>());
+            foreach (var action in plan.Actions.OrderBy(a => failedIds.Contains(a.IndexerId)))
             {
                 // stop if the user changed the app. If it is still enabled, there is another sync requested
                 cancellationToken.ThrowIfCancellationRequested();
@@ -488,9 +497,9 @@ namespace Jackett.Common.Services
                             SetOwnedIndexer(app, remoteId, action, apiKeyHash);
                             break;
                         case AppSyncActionType.Update:
-                            await client.UpdateIndexerAsync(connection, action, jackettApiKey, cancellationToken)
-                                        .ConfigureAwait(false);
-                            SetOwnedIndexer(app, action.RemoteId, action, apiKeyHash);
+                            var updatedId = await client
+                                .UpdateIndexerAsync(connection, action, jackettApiKey, cancellationToken).ConfigureAwait(false);
+                            SetOwnedIndexer(app, updatedId, action, apiKeyHash);
                             break;
                         case AppSyncActionType.Delete:
                             await DeleteIndexerAsync(app, connection, action, cancellationToken).ConfigureAwait(false);
@@ -549,7 +558,7 @@ namespace Jackett.Common.Services
             UpdateApp(app, current =>
             {
                 current.PendingIndexers.RemoveAll(r => r.IndexerId == action.IndexerId);
-                current.OwnedIndexers.RemoveAll(r => r.RemoteId == remoteId);
+                current.OwnedIndexers.RemoveAll(r => r.RemoteId == remoteId || r.RemoteId == action.RemoteId);
                 current.OwnedIndexers.Add(new AppSyncOwnedIndexer
                 {
                     IndexerId = action.IndexerId,
@@ -617,6 +626,19 @@ namespace Jackett.Common.Services
             }
         }
 
+        private void ApplyUpdate(AppSyncApp app, AppSyncAppRequest request)
+        {
+            CheckSavedApiKeyUse(app, request);
+            if (app.Type != request.Type || app.Url != NormalizeUrl(request.Url))
+                app.PendingIndexers.Clear();
+            if (app.Type != request.Type)
+                app.OwnedIndexers.Clear();
+            else if (app.Url != NormalizeUrl(request.Url))
+                app.OwnedIndexers.ForEach(record => record.NeedsConfirmation = true);
+
+            ApplyRequest(app, request);
+        }
+
         private void ApplyRequest(AppSyncApp app, AppSyncAppRequest request)
         {
             app.Name = request.Name.Trim();
@@ -632,6 +654,7 @@ namespace Jackett.Common.Services
             app.SyncAnimeCategories = _clients[request.Type].Categories.DefaultAnimeCategories != null
                 ? NormalizeCategories(request.SyncAnimeCategories)
                 : null;
+            app.IndexerSettings = request.IndexerSettings ?? new AppSyncIndexerSettings();
             if (!string.IsNullOrWhiteSpace(request.ApiKey))
                 app.ApiKey = _protectionService.Protect(request.ApiKey.Trim());
         }
@@ -650,6 +673,10 @@ namespace Jackett.Common.Services
             var categories = (request.SyncCategories ?? new List<int>()).Concat(request.SyncAnimeCategories ?? new List<int>());
             if (!_clients[request.Type].Categories.AreAvailable(categories))
                 throw new ArgumentException($"Some of the categories are not available in {request.Type}");
+            if (request.IndexerSettings?.MinimumSeeders < 0)
+                throw new ArgumentException("The minimum seeders cannot be negative");
+            if (request.IndexerSettings?.SeedRatio <= 0)
+                throw new ArgumentException("The seed ratio must be greater than 0");
             ValidateUrl(request.Url, "app");
             if (!string.IsNullOrWhiteSpace(request.JackettUrl))
                 ValidateUrl(request.JackettUrl, "Jackett");
@@ -736,6 +763,8 @@ namespace Jackett.Common.Services
                 ExcludedIndexers = app.ExcludedIndexers.ToList(),
                 SyncCategories = app.SyncCategories?.ToList(),
                 SyncAnimeCategories = app.SyncAnimeCategories?.ToList(),
+                IndexerSettings = app.IndexerSettings,
+                LastResult = app.LastResult,
                 OwnedIndexers = app.OwnedIndexers.Select(Copy).ToList(),
                 PendingIndexers = app.PendingIndexers.Select(Copy).ToList()
             };
@@ -765,7 +794,9 @@ namespace Jackett.Common.Services
                 ExcludedIndexers = app.ExcludedIndexers.ToList(),
                 SyncCategories = app.SyncCategories?.ToList(),
                 SyncAnimeCategories = app.SyncAnimeCategories?.ToList(),
-                IsSyncing = _nextSyncIds.Contains(app.Id) || _runningSyncIds.Contains(app.Id),
+                IndexerSettings = app.IndexerSettings,
+                IsSyncing = (app.Enabled && _requestedIds.Contains(app.Id)) ||
+                            _nextSyncIds.Contains(app.Id) || _runningSyncIds.Contains(app.Id),
                 Progress = _runningId == app.Id ? _progress : null,
                 LastResult = app.LastResult
             };
