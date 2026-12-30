@@ -18,6 +18,6 @@ Cardigann#/definitions/Modes/properties/search/items
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value | Explanation |
-| :---- | :---------- |
+| Value | Explanation |    |    |
+| :---- | :---------- | :- | :- |
 | `"q"` |             |

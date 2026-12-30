@@ -143,8 +143,8 @@ Language code of the main language used on the tracker, usually from the site's 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value      | Explanation |
-| :--------- | :---------- |
+| Value      | Explanation |    |    |
+| :--------- | :---------- | :- | :- |
 | `"af"`     |             |
 | `"af-ZA"`  |             |
 | `"ar"`     |             |
@@ -396,8 +396,8 @@ public: no registration required. semi-private: registration required but always
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value            | Explanation |
-| :--------------- | :---------- |
+| Value            | Explanation |    |    |
+| :--------------- | :---------- | :- | :- |
 | `"public"`       |             |
 | `"semi-private"` |             |
 | `"private"`      |             |
@@ -813,8 +813,8 @@ Predefined Newznab/Torznab category name. See the Jackett-Categories wiki page.
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value                    | Explanation |
-| :----------------------- | :---------- |
+| Value                    | Explanation |    |    |
+| :----------------------- | :---------- | :- | :- |
 | `"Console"`              |             |
 | `"Console/NDS"`          |             |
 | `"Console/PSP"`          |             |
@@ -1124,8 +1124,8 @@ Input type. password masks the input. The info\_\* types show a predefined info 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value                  | Explanation |
-| :--------------------- | :---------- |
+| Value                  | Explanation |    |    |
+| :--------------------- | :---------- | :- | :- |
 | `"info"`               |             |
 | `"text"`               |             |
 | `"password"`           |             |
@@ -1245,8 +1245,8 @@ post: send inputs as an HTTP POST. get: same, using HTTP GET. form: fetch path, 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value      | Explanation |
-| :--------- | :---------- |
+| Value      | Explanation |    |    |
+| :--------- | :---------- | :- | :- |
 | `"form"`   |             |
 | `"post"`   |             |
 | `"cookie"` |             |
@@ -1554,8 +1554,8 @@ Captcha type: image or text.
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value     | Explanation |
-| :-------- | :---------- |
+| Value     | Explanation |    |    |
+| :-------- | :---------- | :- | :- |
 | `"image"` |             |
 | `"text"`  |             |
 
@@ -2247,8 +2247,8 @@ json or xml.
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value    | Explanation |
-| :------- | :---------- |
+| Value    | Explanation |    |    |
+| :------- | :---------- | :- | :- |
 | `"json"` |             |
 | `"xml"`  |             |
 
@@ -2531,12 +2531,12 @@ Reference this group by using
 {"$ref":"Cardigann#/definitions/FieldsBlock"}
 ```
 
-| Property                                                                                                                                                                                                                                                                                                                                                                                    | Type   | Required | Nullable       | Defined by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----- | :------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `^_[A-Za-z0-9-_]*$`                                                                                                                                                                                                                                                                                                                                                                         | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^_\[A-Za-z0-9-_]*$")                                                                                                                                                                                                                                                                                                                                                                         |
-| `^((title\|description)\\|(append))?$`                                                                                                                                                                                                                                                                                                                                                      | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^((title\|description)\\\|(append))?$")                                                                                                                                                                                                                                                                                                                                                      |
-| `^((category\|categorydesc)\\|(noappend\|append))?$`                                                                                                                                                                                                                                                                                                                                        | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^((category\|categorydesc)\\\|(noappend\|append))?$")                                                                                                                                                                                                                                                                                                                                        |
-| `^(download\|magnet\|infohash\|details\|comments\|title\|description\|category\|categorydesc\|size\|leechers\|seeders\|date\|files\|grabs\|downloadvolumefactor\|uploadvolumefactor\|minimumratio\|minimumseedtime\|imdb\|imdbid\|tmdbid\|rageid\|tvdbid\|tvmazeid\|traktid\|doubanid\|poster\|genre\|year\|author\|booktitle\|publisher\|album\|artist\|label\|track)(_([A-Za-z0-9_])*)?$` | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^(download\|magnet\|infohash\|details\|comments\|title\|description\|category\|categorydesc\|size\|leechers\|seeders\|date\|files\|grabs\|downloadvolumefactor\|uploadvolumefactor\|minimumratio\|minimumseedtime\|imdb\|imdbid\|tmdbid\|rageid\|tvdbid\|tvmazeid\|traktid\|doubanid\|poster\|genre\|year\|author\|booktitle\|publisher\|album\|artist\|label\|track)(_(\[A-Za-z0-9_])*)?$") |
+| Property                                                                                                                                                                                                                                                                                                                                                                                           | Type   | Required | Nullable       | Defined by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----- | :------- | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `^_[A-Za-z0-9-_]*$`                                                                                                                                                                                                                                                                                                                                                                                | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^_\[A-Za-z0-9-_]*$")                                                                                                                                                                                                                                                                                                                                                                                |
+| `^((title\|description)\|(append))?$`                                                                                                                                                                                                                                                                                                                                                              | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^((title\|description)\\\|(append))?$")                                                                                                                                                                                                                                                                                                                                                             |
+| `^((category\|categorydesc)\|(noappend\|append))?$`                                                                                                                                                                                                                                                                                                                                                | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^((category\|categorydesc)\\\|(noappend\|append))?$")                                                                                                                                                                                                                                                                                                                                               |
+| `^(download\|magnet\|infohash\|details\|comments\|title\|description\|category\|categorydesc\|size\|leechers\|seeders\|peers\|date\|files\|grabs\|downloadvolumefactor\|uploadvolumefactor\|minimumratio\|minimumseedtime\|imdb\|imdbid\|tmdbid\|rageid\|tvdbid\|tvmazeid\|traktid\|doubanid\|poster\|genre\|year\|author\|booktitle\|publisher\|album\|artist\|label\|track)(_([A-Za-z0-9_])*)?$` | Merged | Optional | cannot be null | [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^(download\|magnet\|infohash\|details\|comments\|title\|description\|category\|categorydesc\|size\|leechers\|seeders\|peers\|date\|files\|grabs\|downloadvolumefactor\|uploadvolumefactor\|minimumratio\|minimumseedtime\|imdb\|imdbid\|tmdbid\|rageid\|tvdbid\|tvmazeid\|traktid\|doubanid\|poster\|genre\|year\|author\|booktitle\|publisher\|album\|artist\|label\|track)(_(\[A-Za-z0-9_])*)?$") |
 
 ### Pattern: `^_[A-Za-z0-9-_]*$`
 
@@ -2604,11 +2604,11 @@ all of
 
 * [Default requires optional](schema-definitions-selectorblock-allof-default-requires-optional.md "check type definition")
 
-### Pattern: `^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(_([A-Za-z0-9_])*)?$`
+### Pattern: `^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|peers|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(_([A-Za-z0-9_])*)?$`
 
 Extracts a value from a response using a CSS selector (HTML) or path (JSON/XML), then applies case, remove and filters.
 
-`^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(_([A-Za-z0-9_])*)?$`
+`^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|peers|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(_([A-Za-z0-9_])*)?$`
 
 * is optional
 
@@ -2616,9 +2616,9 @@ Extracts a value from a response using a CSS selector (HTML) or path (JSON/XML),
 
 * cannot be null
 
-* defined in: [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(_(\[A-Za-z0-9_])*)?$")
+* defined in: [Cardigann indexer definition](schema-definitions-selectorblock.md "Cardigann#/definitions/FieldsBlock/patternProperties/^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|peers|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(_(\[A-Za-z0-9_])*)?$")
 
-#### ^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(\_(\[A-Za-z0-9\_])\*)?$ Type
+#### ^(download|magnet|infohash|details|comments|title|description|category|categorydesc|size|leechers|seeders|peers|date|files|grabs|downloadvolumefactor|uploadvolumefactor|minimumratio|minimumseedtime|imdb|imdbid|tmdbid|rageid|tvdbid|tvmazeid|traktid|doubanid|poster|genre|year|author|booktitle|publisher|album|artist|label|track)(\_(\[A-Za-z0-9\_])\*)?$ Type
 
 `object` ([SelectorBlock](schema-definitions-selectorblock.md))
 
@@ -3034,8 +3034,8 @@ andmatch: only return rows containing all search words. strdump: log each row's 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value        | Explanation |
-| :----------- | :---------- |
+| Value        | Explanation |    |    |
+| :----------- | :---------- | :- | :- |
 | `"andmatch"` |             |
 | `"strdump"`  |             |
 
@@ -3100,8 +3100,8 @@ Filter name.
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value             | Explanation |
-| :---------------- | :---------- |
+| Value             | Explanation |    |    |
+| :---------------- | :---------- | :- | :- |
 | `"querystring"`   |             |
 | `"timeparse"`     |             |
 | `"dateparse"`     |             |
