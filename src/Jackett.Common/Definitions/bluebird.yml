@@ -28,6 +28,10 @@ caps:
     music-search: [q]
 
 settings:
+  - name: info_theme
+    type: info
+    label: About Bluebird Оформление (Design)
+    default: Only the <b>Премьера Тема (Premiere Тheme)</b> is supported. Using any of the <i>TBDev themes</i> will not return correct results.
   - name: cookie
     type: text
     label: Cookie
@@ -193,10 +197,9 @@ search:
     downloadvolumefactor:
       case:
         circle[fill="url(#fo-gold-m)"]: 0
-        circle[fill="url(#fo-diamond-m)"]: 0
+        circle[fill="url(#fo-diamond-m)"]: 0.5
+        circle[fill="url(#fo-bronze-m)"]: 0.75
         "*": 1
     uploadvolumefactor:
-      case:
-        circle[fill="url(#fo-diamond-m)"]: 2
-        "*": 1
+      text: 1
 # engine n/a
