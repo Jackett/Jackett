@@ -18,8 +18,8 @@ Cardigann#/definitions/Modes/properties/tv-search/items
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value        | Explanation |
-| :----------- | :---------- |
+| Value        | Explanation |    |    |
+| :----------- | :---------- | :- | :- |
 | `"q"`        |             |
 | `"season"`   |             |
 | `"ep"`       |             |

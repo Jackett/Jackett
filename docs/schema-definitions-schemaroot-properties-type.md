@@ -18,8 +18,8 @@ public: no registration required. semi-private: registration required but always
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value            | Explanation |
-| :--------------- | :---------- |
+| Value            | Explanation |    |    |
+| :--------------- | :---------- | :- | :- |
 | `"public"`       |             |
 | `"semi-private"` |             |
 | `"private"`      |             |

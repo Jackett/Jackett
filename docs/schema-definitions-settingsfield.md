@@ -83,8 +83,8 @@ Input type. password masks the input. The info\_\* types show a predefined info 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value                  | Explanation |
-| :--------------------- | :---------- |
+| Value                  | Explanation |    |    |
+| :--------------------- | :---------- | :- | :- |
 | `"info"`               |             |
 | `"text"`               |             |
 | `"password"`           |             |

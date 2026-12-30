@@ -18,7 +18,7 @@ andmatch: only return rows containing all search words. strdump: log each row's 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value        | Explanation |
-| :----------- | :---------- |
+| Value        | Explanation |    |    |
+| :----------- | :---------- | :- | :- |
 | `"andmatch"` |             |
 | `"strdump"`  |             |

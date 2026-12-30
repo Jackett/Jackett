@@ -42,8 +42,8 @@ Predefined Newznab/Torznab category name. See the Jackett-Categories wiki page.
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value                    | Explanation |
-| :----------------------- | :---------- |
+| Value                    | Explanation |    |    |
+| :----------------------- | :---------- | :- | :- |
 | `"Console"`              |             |
 | `"Console/NDS"`          |             |
 | `"Console/PSP"`          |             |

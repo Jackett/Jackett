@@ -54,8 +54,8 @@ post: send inputs as an HTTP POST. get: same, using HTTP GET. form: fetch path, 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value      | Explanation |
-| :--------- | :---------- |
+| Value      | Explanation |    |    |
+| :--------- | :---------- | :- | :- |
 | `"form"`   |             |
 | `"post"`   |             |
 | `"cookie"` |             |

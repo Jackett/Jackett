@@ -18,8 +18,8 @@ Language code of the main language used on the tracker, usually from the site's 
 
 **enum**: the value of this property must be equal to one of the following values:
 
-| Value      | Explanation |
-| :--------- | :---------- |
+| Value      | Explanation |    |    |
+| :--------- | :---------- | :- | :- |
 | `"af"`     |             |
 | `"af-ZA"`  |             |
 | `"ar"`     |             |
