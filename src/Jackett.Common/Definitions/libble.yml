@@ -1,0 +1,170 @@
+---
+id: libble
+name: Libble
+description: "Libble is a Private Torrent Tracker for MUSIC"
+language: en-US
+type: private
+encoding: UTF-8
+requestDelay: 2.5
+links:
+  - https://libble.me/
+
+caps:
+  categorymappings:
+    - {id: Music, cat: Audio, desc: "Music"}
+    - {id: Libble Mixtapes, cat: Audio/Other, desc: "Libble Mixtapes"}
+    - {id: Music Videos, cat: Audio/Video, desc: "Music Videos"}
+    # by format, so that "only lossless" or "only MP3" finds something
+    - {id: FLAC, cat: Audio/Lossless, desc: "FLAC"}
+    - {id: ALAC, cat: Audio/Lossless, desc: "ALAC"}
+    - {id: WavPack, cat: Audio/Lossless, desc: "WavPack"}
+    - {id: APE, cat: Audio/Lossless, desc: "APE"}
+    - {id: MP3, cat: Audio/MP3, desc: "MP3"}
+
+  modes:
+    search: [q]
+    music-search: [q, artist, album, label, year]
+
+settings:
+  - name: apikey
+    type: text
+    label: API token
+  - name: info_token
+    type: info
+    label: About the token
+    default: "Generate a new API token from the <a href=\"https://libble.me/user.php?action=apitoken\" target=\"_blank\">Libble API Token</a> page."
+  - name: freeleech
+    type: checkbox
+    label: Search freeleech only
+    default: false
+  - name: sort
+    type: select
+    label: Sort requested from site
+    default: time
+    options:
+      time: created
+      seeders: seeders
+      size: size
+      snatched: snatched
+  - name: type
+    type: select
+    label: Order requested from site
+    default: desc
+    options:
+      desc: desc
+      asc: asc
+  - name: info_activity
+    type: info
+    label: Account Inactivity
+    default: "Accounts are disabled for inactivity after twelve months. To prevent inactivity pruning, browse the site while being logged in. Seeding does not count as 'activity' (actively using site)."
+
+search:
+  paths:
+    - path: ajax.php
+      response:
+        type: json
+
+  headers:
+    Authorization: ["token {{ .Config.apikey }}"]
+
+  inputs:
+    action: browse
+    searchstr: "{{ .Keywords }}"
+    artistname: "{{ .Query.Artist }}"
+    groupname: "{{ .Query.Album }}"
+    recordlabel: "{{ .Query.Label }}"
+    year: "{{ .Query.Year }}"
+    freetorrent: "{{ if .Config.freeleech }}1{{ else }}{{ end }}"
+    order_by: "{{ .Config.sort }}"
+    order_way: "{{ .Config.type }}"
+
+  rows:
+    selector: response.results
+    attribute: torrents
+    multiple: true
+
+  fields:
+    _group_id:
+      selector: ..groupId
+    _torrent_id:
+      selector: torrentId
+    categorydesc:
+      selector: ..category
+    categorydesc|append:
+      selector: format
+    _artist:
+      selector: ..artist
+      optional: true
+    _album:
+      selector: ..groupName
+    _year:
+      selector: ..groupYear
+      optional: true
+    _release_type:
+      selector: ..releaseType
+      optional: true
+    _format:
+      selector: format
+      optional: true
+    _encoding:
+      selector: encoding
+      optional: true
+    _media:
+      selector: media
+      optional: true
+    _has_log:
+      selector: hasLog
+    _log_score:
+      selector: logScore
+    _has_cue:
+      selector: hasCue
+    _remaster_year:
+      selector: remasterYear
+      optional: true
+      filters:
+        - name: re_replace
+          args: ["^0$", ""]
+    _remaster_title:
+      selector: remasterTitle
+      optional: true
+    title:
+      text: "{{ if .Result._artist }}{{ .Result._artist }} - {{ else }}{{ end }}{{ .Result._album }}{{ if .Result._year }} ({{ .Result._year }}){{ else }}{{ end }}{{ if .Result._release_type }} [{{ .Result._release_type }}]{{ else }}{{ end }}{{ if or .Result._remaster_year .Result._remaster_title }} [{{ .Result._remaster_year }} {{ .Result._remaster_title }}]{{ else }}{{ end }} [{{ .Result._format }} {{ .Result._encoding }}] [{{ .Result._media }}]{{ if eq .Result._has_log \"True\" }} [Log {{ .Result._log_score }}%]{{ else }}{{ end }}{{ if eq .Result._has_cue \"True\" }} [Cue]{{ else }}{{ end }}"
+    details:
+      text: "torrents.php?id={{ .Result._group_id }}&torrentid={{ .Result._torrent_id }}"
+    download:
+      text: "ajax.php?action=download&id={{ .Result._torrent_id }}"
+    poster:
+      selector: ..cover
+      optional: true
+    year:
+      selector: ..groupYear
+      optional: true
+    size:
+      selector: size
+    files:
+      selector: fileCount
+    seeders:
+      selector: seeders
+    leechers:
+      selector: leechers
+    grabs:
+      selector: snatches
+    date:
+      selector: time
+      filters:
+        - name: append
+          args: " +00:00" # GMT
+        - name: dateparse
+          args: "yyyy-MM-dd HH:mm:ss zzz"
+    _free:
+      selector: isFreeleech
+    _neutral:
+      selector: isNeutralLeech
+    downloadvolumefactor:
+      text: "{{ if or (eq .Result._free \"True\") (eq .Result._neutral \"True\") }}0{{ else }}1{{ end }}"
+    uploadvolumefactor:
+      text: "{{ if eq .Result._neutral \"True\" }}0{{ else }}1{{ end }}"
+    minimumseedtime:
+      # 3 days (as seconds = 3 x 24 x 60 x 60)
+      text: 259200
+# Gazelle JSON API
