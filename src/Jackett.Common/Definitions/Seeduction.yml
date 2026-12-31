@@ -131,7 +131,7 @@ login:
 
 search:
   paths:
-    - path: api/torznab
+    - path: api
       response:
         type: xml
 
