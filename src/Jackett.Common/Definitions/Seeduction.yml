@@ -16,8 +16,8 @@ caps:
     - {id: 1010, cat: Console/NDS, desc: "Console/NDS"}
     - {id: 1020, cat: Console/PSP, desc: "Console/PSP"}
     - {id: 1030, cat: Console/Wii, desc: "Console/Wii"}
-    - {id: 1040, cat: Console/Xbox, desc: "Console/Xbox"}
-    - {id: 1050, cat: Console/Xbox 360, desc: "Console/Xbox 360"}
+    - {id: 1040, cat: Console/XBox, desc: "Console/Xbox"}
+    - {id: 1050, cat: Console/XBox 360, desc: "Console/Xbox 360"}
     - {id: 1080, cat: Console/PS3, desc: "Console/PS3"}
     - {id: 1090, cat: Console/Other, desc: "Console/Other"}
     - {id: 2000, cat: Movies, desc: "Movies"}
@@ -115,17 +115,19 @@ settings:
   - name: info_3x
     type: info
     label: Including 3X
-    default: "If you want to see 3x torrents access your <a href=\"https://seeduction.org/profile\" target=\"_blank\">Seeduction Mon profil (your Profile)</a> page and click on the Compte (Account) tab and activate the <b>Contenu pour adultes (Adult Content)</b>."
+    default: "If you want to see 3x torrents access your <a href=\"https://seeduction.org/profile\" target=\"_blank\">Seeduction Mon profil (your Profile)</a> page and click on the <b>Compte (Account)<b/> tab and activate the <b>Contenu pour adultes (Adult Content)</b>."
 
 login:
-  # does not support headers: X-API-KEY:
-  # returns "401 Unauthorized, check your credentials" if apikey is invalid
   path: api
   method: get
   inputs:
-#    apikey: "{{ .Config.apikey }}"
     t: search
     limit: 1
+  error:
+    - selector: error
+      message:
+        selector: error[description]
+        attribute: description
 
 search:
   paths:
@@ -137,7 +139,6 @@ search:
     X-API-KEY: ["{{ .Config.apikey }}"]
 
   inputs:
-#    apikey: "{{ .Config.apikey }}"
     t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
     q: "{{ .Keywords }}"
     cat: "{{ join .Categories \",\" }}"
@@ -179,11 +180,11 @@ search:
     download:
       selector: enclosure
       attribute: url
-    poster:
-      selector: coverurl
-      attribute: value
     infohash:
       selector: "[name=infohash]"
+      attribute: value
+    poster:
+      selector: "[name=coverurl]"
       attribute: value
     tmdbid:
       selector: "[name=tmdbid]"
