@@ -5,8 +5,11 @@ description: "97D is a Public BitTorrent index for 3X Asian and international me
 language: en-US
 type: public
 encoding: UTF-8
+# current official links can be found at https://69r.org/
 links:
   - https://97d.org/
+  - https://cangshu02.cc/
+  - https://guale.cc/
 
 caps:
   categorymappings:
