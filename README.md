@@ -378,6 +378,7 @@ Prior versions of Jackett are no longer supported.
  * funZone
  * FutureTorrent [PAY2DL]
  * Fuzer (FZ)
+ * FYQ Tracker
  * G3MINI TR4CK3R
  * GAYtorrent.ru
  * GazelleGames (GGn)
