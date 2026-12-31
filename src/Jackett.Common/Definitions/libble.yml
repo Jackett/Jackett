@@ -92,14 +92,14 @@ search:
       selector: ..category
     categorydesc|append:
       selector: format
+    year:
+      selector: ..groupYear
+      optional: true
     _artist:
       selector: ..artist
       optional: true
     _album:
       selector: ..groupName
-    _year:
-      selector: ..groupYear
-      optional: true
     _release_type:
       selector: ..releaseType
       optional: true
@@ -128,17 +128,13 @@ search:
       selector: remasterTitle
       optional: true
     title:
-      text: "{{ if .Result._artist }}{{ .Result._artist }} - {{ else }}{{ end }}{{ .Result._album }}{{ if .Result._year }} ({{ .Result._year }}){{ else }}{{ end }}{{ if .Result._release_type }} [{{ .Result._release_type }}]{{ else }}{{ end }}{{ if or .Result._remaster_year .Result._remaster_title }} [{{ .Result._remaster_year }} {{ .Result._remaster_title }}]{{ else }}{{ end }} [{{ .Result._format }} {{ .Result._encoding }}] [{{ .Result._media }}]{{ if eq .Result._has_log \"True\" }} [Log {{ .Result._log_score }}%]{{ else }}{{ end }}{{ if eq .Result._has_cue \"True\" }} [Cue]{{ else }}{{ end }}"
+      text: "{{ if .Result._artist }}{{ .Result._artist }} - {{ else }}{{ end }}{{ .Result._album }}{{ if .Result.year }} ({{ .Result.year }}){{ else }}{{ end }}{{ if .Result._release_type }} [{{ .Result._release_type }}]{{ else }}{{ end }}{{ if or .Result._remaster_year .Result._remaster_title }} [{{ .Result._remaster_year }} {{ .Result._remaster_title }}]{{ else }}{{ end }} [{{ .Result._format }} {{ .Result._encoding }}] [{{ .Result._media }}]{{ if eq .Result._has_log \"True\" }} [Log {{ .Result._log_score }}%]{{ else }}{{ end }}{{ if eq .Result._has_cue \"True\" }} [Cue]{{ else }}{{ end }}"
     details:
       text: "torrents.php?id={{ .Result._group_id }}&torrentid={{ .Result._torrent_id }}"
     download:
       text: "ajax.php?action=download&id={{ .Result._torrent_id }}"
     poster:
       selector: ..cover
-      optional: true
-    year:
-      selector: ..groupYear
-      optional: true
     size:
       selector: size
     files:
