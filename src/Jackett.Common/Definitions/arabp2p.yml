@@ -5,6 +5,7 @@ description: "ArabP2P is an ARABIC Private Torrent Tracker for MOVIES / TV / GEN
 language: ar-AE
 type: private
 encoding: UTF-8
+requestDelay: 6.1 # 10 downloads per minute
 links:
   - https://www.arabp2p.net/
 legacylinks:
@@ -95,6 +96,7 @@ caps:
     movie-search: [q]
     music-search: [q]
     book-search: [q]
+  allowrawsearch: true
 
 login:
   path: index.php
@@ -113,6 +115,10 @@ search:
   paths:
     # https://www.arabp2p.net/index.php?page=torrents&search=&category=0&active=0&internel=0&order=3&by=2
     - path: index.php
+    # 30 results per page, also get page 2 when searching
+    - path: index.php
+      inputs:
+        pages: "{{ if .Keywords }}2{{ else }}{{ end }}"
   inputs:
     page: torrents
     search: "{{ .Keywords }}"
@@ -170,6 +176,12 @@ search:
           args: ["\\[(S\\d+)\\]\\s*\\[(E\\d+(?:[\\s-]+E\\d+)?)\\]", "$1$2"]
         - name: re_replace
           args: ["^\\[(\\d+(?:[\\s-]+\\d+)*)\\](?!\\s*\\[م)", "S01E$1"]
+        # movies: [title] [SHAHID] [2023] -> title (2023) [SHAHID], dropping فيلم (movie) around the title
+        - name: re_replace
+          args: ["^\\[(?:فيلم\\s+)?([^\\[\\]]+?)(?:\\s*-\\s*فيلم)?\\]((?:\\s*\\[[^\\[\\]]*\\])*?)\\s*\\[((?:19|20)\\d{2})\\]", "$1 ($3)$2"]
+        # tatweel only stretches a word
+        - name: re_replace
+          args: ["ـ+", ""]
         - name: re_replace
           args: ["E(\\d+)[\\s-]+(\\d+)\\b", "E$1-E$2"]
         - name: re_replace
