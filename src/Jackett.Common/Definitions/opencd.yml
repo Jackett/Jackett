@@ -70,7 +70,7 @@ login:
     cookie: "{{ .Config.cookie }}"
   test:
     path: index.php
-    selector: a[href="logout.php"]
+    selector: a[href$="logout.php"]
 
 search:
   paths:
@@ -128,14 +128,9 @@ search:
     details:
       selector: a[href*="details.php?id="]
       attribute: href
-    _id:
-      selector: a[href*="details.php?id="]
-      attribute: href
-      filters:
-        - name: querystring
-          args: id
     download:
-      text: "download.php?id={{ .Result._id }}"
+      selector: a[href*="download.php?id="]
+      attribute: href
     poster:
       selector: img[id^="attach"]
       attribute: src
@@ -146,7 +141,7 @@ search:
           args: "&w=180&h=270" # for display on dashboard
     date_elapsed:
       # time type: time elapsed (default)
-      selector: td.rowfollow:nth-child(4) > span[title]
+      selector: td.rowfollow:nth-child(6) > span[title]
       attribute: title
       optional: true
       filters:
@@ -156,7 +151,7 @@ search:
           args: "yyyy-MM-dd HH:mm:ss zzz"
     date_added:
       # time added
-      selector: td.rowfollow:nth-child(4):not(:has(span))
+      selector: td.rowfollow:nth-child(6):not(:has(span))
       optional: true
       filters:
         # handles both "yyyy-MM-dd HH:mm:ss" and "yyyy-MM-dd<br>HH:mm:ss"
@@ -169,13 +164,13 @@ search:
     date:
       text: "{{ if or .Result.date_elapsed .Result.date_added }}{{ or .Result.date_elapsed .Result.date_added }}{{ else }}now{{ end }}"
     size:
-      selector: td.rowfollow:nth-child(5)
-    seeders:
-      selector: td.rowfollow:nth-child(6)
-    leechers:
       selector: td.rowfollow:nth-child(7)
-    grabs:
+    seeders:
       selector: td.rowfollow:nth-child(8)
+    leechers:
+      selector: td.rowfollow:nth-child(9)
+    grabs:
+      selector: td.rowfollow:nth-child(10)
     downloadvolumefactor:
       case:
         img.pro_free: 0
