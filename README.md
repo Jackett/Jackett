@@ -572,6 +572,7 @@ Prior versions of Jackett are no longer supported.
  * SeedCore (SC)
  * SeedFile (SF)
  * seedpool
+ * Seeduction
  * SewerPT (下水道) [![(invite needed)][inviteneeded]](#)
  * SexTorrent
  * Shadow
