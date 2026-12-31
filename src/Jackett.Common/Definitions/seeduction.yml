@@ -82,7 +82,6 @@ caps:
     movie-search: [q, year, tmdbid]
     music-search: [q, album, artist, year]
     book-search: [q, title, author]
-  allowtvsearchimdb: true
   allowrawsearch: true
 
 settings:
