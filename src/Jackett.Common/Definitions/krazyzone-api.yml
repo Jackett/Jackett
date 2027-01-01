@@ -1,0 +1,166 @@
+---
+id: krazyzone-api
+name: KrazyZone (API)
+description: "KrazyZone is a Private Torrent Tracker for MOVIES / TV / GENERAL"
+language: en-US
+type: private
+encoding: UTF-8
+links:
+  - https://krazyzone.net/
+legacylinks:
+  - http://krazyzone.net/
+
+caps:
+  categorymappings:
+    # from https://krazyzone.net/torznab.php?t=caps&apikey=YOUR-APIKEY
+    - {id: 2000, cat: Movies, desc: "Movies"}
+    - {id: 2010, cat: Movies/Foreign, desc: "Movies Foreign"}
+    - {id: 2030, cat: Movies/SD, desc: "Movies SD"}
+    - {id: 2040, cat: Movies/HD, desc: "Movies HD"}
+    - {id: 2045, cat: Movies/UHD, desc: "Movies UHD"}
+    - {id: 2050, cat: Movies/BluRay, desc: "Movies BluRay"}
+    - {id: 3000, cat: Audio, desc: "Audio"}
+    - {id: 3010, cat: Audio/MP3, desc: "Audio MP3"}
+    - {id: 3020, cat: Audio/Video, desc: "Audio Video"}
+    - {id: 3030, cat: Audio/Audiobook, desc: "Audio Audiobook"}
+    - {id: 3040, cat: Audio/Lossless, desc: "Audio Lossless"}
+    - {id: 4000, cat: PC, desc: "PC"}
+    - {id: 4010, cat: PC/0day, desc: "PC 0day"}
+    - {id: 4050, cat: PC/Games, desc: "PC Games"}
+    - {id: 5000, cat: TV, desc: "TV"}
+    - {id: 5030, cat: TV/SD, desc: "TV SD"}
+    - {id: 5040, cat: TV/HD, desc: "TV HD"}
+    - {id: 5045, cat: TV/UHD, desc: "TV UHD"}
+    - {id: 5060, cat: TV/Sport, desc: "TV Sport"}
+    - {id: 5070, cat: TV/Anime, desc: "TV Anime"}
+    - {id: 5080, cat: TV/Documentary, desc: "TV Documentary"}
+    - {id: 7000, cat: Books, desc: "Books"}
+    - {id: 8000, cat: Other, desc: "Other"}
+    - {id: 100098, cat: Audio/MP3, desc: "Mp3 Music: All Mp3 Weekly"}
+    - {id: 100081, cat: Audio/Lossless, desc: "Albums: Mp3-Flac-Wav"}
+    - {id: 100088, cat: TV/Anime, desc: "All Anime: All Anime"}
+    - {id: 100087, cat: PC/0day, desc: "Apps: Window-Linux-Mac-Android"}
+    - {id: 100084, cat: Audio/Audiobook, desc: "Audio Books: Audio Books"}
+    - {id: 100074, cat: Audio, desc: "Discography: Collection"}
+    - {id: 100080, cat: Audio, desc: "DMC: DMC"}
+    - {id: 100112, cat: TV/Documentary, desc: "Documentary: Documentary"}
+    - {id: 100085, cat: Books, desc: "Ebook-Mag-Comic: Ebook-Mag-Comic"}
+    - {id: 100090, cat: PC/Games, desc: "Games: Pc / console / Retro"}
+    - {id: 100024, cat: Audio, desc: "Karaoke: All Karaoke"}
+    - {id: 100099, cat: Audio/MP3, desc: "KZ-Internal: Internal"}
+    - {id: 100079, cat: Audio, desc: "Mastermix: Mastermix"}
+    - {id: 100047, cat: Movies/BluRay, desc: "Movies: All Movies-Bluray-Webdl-Webrip"}
+    - {id: 100110, cat: Movies, desc: "Movies: Movie Packs"}
+    - {id: 100022, cat: Movies/Foreign, desc: "Movies: Foreign"}
+    - {id: 100107, cat: Movies, desc: "Movies: Movies 2027"}
+    - {id: 100109, cat: Movies/UHD, desc: "Movies 4K Ultra: Movies 4K UHD - Remuxes"}
+    - {id: 100046, cat: Audio/Video, desc: "Music Video: Music Video"}
+    - {id: 100106, cat: Audio, desc: "SalsTopTorrents: Never Forgotten"}
+    - {id: 100042, cat: TV, desc: "TV Packs: TV Packs & Full Seasons"}
+    - {id: 100007, cat: TV, desc: "TV-Episodes: All Episodes"}
+    - {id: 100026, cat: TV/Sport, desc: "TV-Sport: Sports"}
+    - {id: 100091, cat: Other, desc: "Wallpapers: Wallpapers"}
+    - {id: 100093, cat: Movies/Other, desc: "Xmas Movies: Xmas Movies & Packs"}
+    - {id: 100094, cat: Audio/Other, desc: "Xmas Music: Xmas Music Albums & Packs"}
+  modes:
+    search: [q]
+    tv-search: [q, season, ep]
+    movie-search: [q, imdbid]
+    music-search: [q]
+    book-search: [q]
+
+settings:
+  - name: apikey
+    type: password
+    label: API Key
+  - name: info_key
+    type: info
+    label: About your API key
+    default: "You can find or generate a new API Key by accessing the <a href=\"https://krazyzone.net/account-api.php\" target=\"_blank\">KrazyZone Account API</a> page."
+
+login:
+  path: torznab.php
+  method: get
+  inputs:
+    t: caps
+  error:
+    - selector: error
+      message:
+        selector: error[description]
+        attribute: description
+
+search:
+  paths:
+    - path: torznab.php
+      response:
+        type: xml
+
+  headers:
+    X-API-KEY: ["{{ .Config.apikey }}"]
+
+  inputs:
+    t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
+    q: "{{ .Keywords }}"
+    cat: "{{ join .Categories \",\" }}"
+    season: "{{ .Query.Season }}"
+    ep: "{{ .Query.Ep }}"
+    imdbid: "{{ .Query.IMDBID }}"
+    limit: 100
+
+  rows:
+    selector: rss > channel > item
+
+  fields:
+    category_parent:
+      selector: "[name=category]"
+      attribute: value
+    category_sub:
+      # the second category attr, when present, is the more specific one (e.g. 5070 after 5000, or 100085)
+      selector: "[name=category] ~ [name=category]"
+      attribute: value
+      optional: true
+    category:
+      text: "{{ if .Result.category_sub }}{{ .Result.category_sub }}{{ else }}{{ .Result.category_parent }}{{ end }}"
+    title:
+      selector: title
+    details:
+      selector: comments
+    download:
+      selector: enclosure
+      attribute: url
+    infohash:
+      selector: "[name=infohash]"
+      attribute: value
+    imdbid:
+      selector: "[name=imdbid]"
+      attribute: value
+    date:
+      # Fri, 01 Jan 2027 01:54:32 +0000
+      selector: pubDate
+      filters:
+        - name: dateparse
+          args: "ddd, dd MMM yyyy HH:mm:ss zzz"
+    size:
+      selector: size
+    files:
+      selector: "[name=files]"
+      attribute: value
+    seeders:
+      selector: "[name=seeders]"
+      attribute: value
+    peers:
+      selector: "[name=peers]"
+      attribute: value
+    grabs:
+      selector: "[name=grabs]"
+      attribute: value
+    downloadvolumefactor:
+      selector: "[name=downloadvolumefactor]"
+      attribute: value
+    uploadvolumefactor:
+      selector: "[name=uploadvolumefactor]"
+      attribute: value
+    minimumseedtime:
+      selector: "[name=minimumseedtime]"
+      attribute: value
+# torznab xml
