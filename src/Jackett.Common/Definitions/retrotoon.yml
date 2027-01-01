@@ -60,7 +60,7 @@ search:
 
   inputs:
     apikey: "{{ .Config.apikey }}"
-    t: "{{ .Query.Type }}"
+    t: "{{ if or (eq .Query.Type \"movie\") (eq .Query.Type \"tvsearch\") }}{{ .Query.Type }}{{ else }}search{{ end }}"
     q: "{{ .Keywords }}"
     cat: "{{ join .Categories \",\" }}"
     season: "{{ .Query.Season }}"
