@@ -15,6 +15,7 @@ caps:
     - {id: 192, cat: Other, desc: "Temporary forum"}
     # Кинофильмы # Movies
     - {id: 3, cat: Movies/Foreign, desc: "Зарубежные кинофильмы"}
+    - {id: 524, cat: Movies/Foreign, desc: " |- Фильмы новинки 2027 года"}
     - {id: 13, cat: Movies/Foreign, desc: " |- Новинки 2026"}
     - {id: 12, cat: Movies/Foreign, desc: " |- Фильмы 2021-2025 годов"}
     - {id: 11, cat: Movies/Foreign, desc: " |- Фильмы 2011-2020 годов"}
@@ -30,6 +31,7 @@ caps:
     - {id: 6, cat: Movies/Foreign, desc: " |- HD-AVC"}
     - {id: 33, cat: Movies/Foreign, desc: " |- Перевод на узбекский"}
     - {id: 14, cat: Movies, desc: "Российские кинофильмы"}
+    - {id: 525, cat: Movies, desc: " |- Фильмы новинки 2027 года"}
     - {id: 344, cat: Movies, desc: " |- Новинки 2026"}
     - {id: 24, cat: Movies, desc: " |- Российские фильмы 2021-2025 годов"}
     - {id: 430, cat: Movies, desc: " |- Российские фильмы 2011-2020 годов"}
