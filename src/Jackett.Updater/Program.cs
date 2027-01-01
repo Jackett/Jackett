@@ -1165,6 +1165,11 @@ namespace Jackett.Updater
                     Directory.CreateDirectory(fileDestinationDirectory);
                 }
 
+                // On Unix, the running Jackett process keeps these files memory-mapped, and overwriting
+                // a mapped file can crash the process. A deleted file stays intact until the process exits.
+                if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                    File.Delete(fullDestinationFilePath);
+
                 File.Copy(fullSourceFilePath, fullDestinationFilePath, true);
                 logger.Info("Copied " + fileName);
                 success = true;
