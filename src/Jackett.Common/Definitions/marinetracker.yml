@@ -253,7 +253,9 @@ caps:
     - {id: 364, cat: Books, desc: "Fleets history-The United Kingdom"}
     - {id: 354, cat: Books, desc: "Fleets history-USA"}
     - {id: 277, cat: Books, desc: "Wars at Sea"}
+    - {id: 522, cat: Books, desc: "Wars at Sea-Naval Battles"}
     - {id: 363, cat: Books, desc: "Wars at Sea-Russo-Japanese War"}
+    - {id: 483, cat: Books, desc: "Wars at Sea-Russo-Submarine Warfare"}
     - {id: 276, cat: Books, desc: "Wars at Sea-War at sea (World War I)"}
     - {id: 261, cat: Books, desc: "Wars at Sea-War at sea (World War II)"}
     - {id: 362, cat: Books, desc: "History of Naval Shipbuilding"}
