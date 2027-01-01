@@ -5,8 +5,6 @@ description: "KrazyZone is a Private Torrent Tracker for MOVIES / TV / GENERAL"
 language: en-US
 type: private
 encoding: UTF-8
-certificates:
-  - b26e33f82c8fff360b8df04c5bda5f5b130a2524 # Expired 16th Jul 2026
 links:
   - https://krazyzone.net/
 legacylinks:
@@ -26,7 +24,7 @@ caps:
     - {id: 47, cat: Movies/BluRay, desc: "Movies: All Movies-Bluray-Webdl-Webrip"}
     - {id: 110, cat: Movies, desc: "Movies: Movie Packs"}
     - {id: 22, cat: Movies/Foreign, desc: "Movies: Foreign"}
-    - {id: 107, cat: Movies, desc: "Movies: Movies 2026"}
+    - {id: 107, cat: Movies, desc: "Movies: Movies 2027"}
     - {id: 109, cat: Movies/UHD, desc: "Movies 4K Ultra: Movies 4K UHD - Remuxes"}
     - {id: 7, cat: TV, desc: "TV-Episodes: All Episodes"}
     - {id: 112, cat: TV/Documentary, desc: "Documentaries: Documentaries"}
