@@ -3,6 +3,9 @@ id: anthelion-api
 replaces:
   - tehconnectionme
   - anthelion
+  - transmithenet
+  - nebulance
+  - nebulanceapi
 name: Anthelion (API)
 description: "Anthelion (ANT) is a Private Torrent Tracker for MOVIES"
 language: en-US
@@ -20,10 +23,16 @@ caps:
     - {id: 2045, cat: Movies/UHD}
     - {id: 2050, cat: Movies/BluRay}
     - {id: 2080, cat: Movies/WEB-DL}
+    - {id: 5000, cat: TV}
+    - {id: 5010, cat: TV/WEB-DL}
+    - {id: 5030, cat: TV/SD}
+    - {id: 5040, cat: TV/HD}
+    - {id: 5045, cat: TV/UHD}
     - {id: 8000, cat: Other}
 
   modes:
     search: [q]
+    tv-search: [q, season, ep, imdbid, tmdbid, tvdbid]
     movie-search: [q, imdbid, tmdbid]
 
 settings:
@@ -68,8 +77,11 @@ search:
     t: "{{ if .Query.Type }}{{ .Query.Type }}{{ else }}search{{ end }}"
     o: json
     q: "{{ .Keywords }}"
-    tmdb: "{{ .Query.TMDBID }}"
+    season: "{{ .Query.Season }}"
+    ep: "{{ .Query.Ep }}"
     imdb: "{{ .Query.IMDBIDShort }}"
+    tmdb: "{{ .Query.TMDBID }}"
+    tvdb: "{{ .Query.TVDBID }}"
     cat: "{{ join .Categories \",\" }}"
     limit: 100
     offset: 0
