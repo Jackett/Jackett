@@ -107,7 +107,7 @@ search:
     grabs:
       selector: completed
     date:
-      # "uploaded_at": "2021-10-18T00:34:50.000000Z" is returned by Newtonsoft.Json.Linq as 18/10/2021 00:34:50
+      # "uploaded_at": "2021-10-18T00:34:50.000000Z" is returned by Newtonsoft.Json.Linq as 10/18/2021 00:34:50
       selector: uploaded_at
       filters:
         - name: append

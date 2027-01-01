@@ -124,7 +124,7 @@ search:
     grabs:
       selector: times_completed
     date:
-      # "added": "2026-10-15T22:08:30+08:00" is returned by Newtonsoft.Json.Linq as 10/16/2026 03:08:30
+      # "added": "2026-10-15T22:08:30+08:00" is returned by Newtonsoft.Json.Linq as 10/15/2026 16:08:30
       selector: added
       filters:
         - name: append
