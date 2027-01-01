@@ -115,6 +115,10 @@ settings:
     type: info
     label: Including 3X
     default: "If you want to see 3x torrents access your <a href=\"https://seeduction.org/profile\" target=\"_blank\">Seeduction Mon profil (your Profile)</a> page and click on the <b>Compte (Account)<b/> tab and activate the <b>Contenu pour adultes (Adult Content)</b>."
+  - name: info_activity
+    type: info
+    label: Account Inactivity
+    default: "Log in at least once every three months to keep your account active."
 
 login:
   path: api
