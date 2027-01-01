@@ -12,17 +12,14 @@ legacylinks:
 
 caps:
   categorymappings:
-    - {id: аниме, cat: TV/Anime, desc: Аниме}
-    - {id: музыка, cat: Audio, desc: Музыка}
-    - {id: манга, cat: Books, desc: Манга}
-    - {id: дорама, cat: TV, desc: Дорама}
+    - {id: anime, cat: TV/Anime, desc: Аниме}
+    - {id: music, cat: Audio, desc: Музыка}
 
   modes:
     search: [q]
     tv-search: [q, season, ep]
     movie-search: [q]
     music-search: [q]
-    book-search: [q]
 
 settings:
   - name: username
@@ -38,8 +35,6 @@ settings:
     options:
       anime: Аниме
       music: Музыка
-      manga: Манга
-      dorama: Дорама
 
 login:
   path: layer/login/
@@ -61,22 +56,75 @@ search:
     q: "{{ .Keywords }}"
 
   rows:
-    selector: ul.torrents-list li.torrent-item:has(a[href^="/torrent/"])
+    selector: ul.commodity-torrents li.commodity-torrent, ul.torrents-list li.torrent-item-medium
 
   fields:
     category:
-      selector: label.category
+      text: "{{ .Config.category-id }}"
+    _title:
+      selector: span.note, div.title a
+      filters:
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+    _format:
+      selector: span.format
+      optional: true
     _resolution:
-      selector: div.description
+      selector: span.resolution
+      optional: true
       filters:
-        - name: regexp
-          args: "Разрешение:\\s+\\d{3,4}\\D(\\d{3,4})"
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+    _codec_part:
+      selector: span.codec
+      optional: true
+      filters:
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+        - name: prepend
+          args: " "
+    _voice_part:
+      selector: span.voice
+      optional: true
+      filters:
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+        - name: prepend
+          args: " / "
+    _subs_part:
+      selector: span.subs
+      optional: true
+      filters:
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+        - name: prepend
+          args: " + "
+    _voice_desc:
+      selector: span.voice
+      optional: true
+      default: "Озвучка: —"
+      filters:
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+        - name: prepend
+          args: "Озвучка: "
+    _subs_desc:
+      selector: span.subs
+      optional: true
+      filters:
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+        - name: prepend
+          args: " | Субтитры: "
     title:
-      selector: img
-      attribute: alt
-      filters:
-        - name: append
-          args: "{{ if .Result._resolution }} [{{ .Result._resolution }}p]{{ else }}{{ end }}"
+      text: "{{ if .Result._format }}{{ .Result._title }} [{{ .Result._resolution }}{{ .Result._codec_part }}{{ .Result._voice_part }}{{ .Result._subs_part }}]{{ else }}{{ .Result._title }}{{ end }}"
     details:
       selector: a[href^="/torrent/"]
       attribute: href
@@ -86,116 +134,62 @@ search:
       filters:
         - name: append
           args: download/
-    poster:
-      selector: img
-      attribute: data-original
-    size:
+    _size_anime:
+      selector: span.size
+      optional: true
+      filters:
+        - name: trim
+        - name: replace
+          args: ["\xA0", " "]
+    _size_music:
       selector: div.info
+      optional: true
       filters:
         - name: split
           args: ["|", 2]
-    date_noyear:
-      # <span class="gray">Добавлен:</span>&nbsp;18 августа в&nbsp;21:39
-      selector: div.info
+        - name: trim
+    size:
+      text: "{{ if .Result._size_anime }}{{ .Result._size_anime }}{{ else }}{{ .Result._size_music }}{{ end }}"
+    _seeders_anime:
+      selector: span.peers
+      optional: true
       filters:
-        - name: regexp
-          args: "н:\\s(\\d{1,2} \\D{3,8} в\\s\\d{1,2}:\\d{2})"
         - name: replace
           args: ["\xA0", " "]
-        - name: replace
-          args: ["Обновлён:", ""]
-        - name: replace
-          args: ["Добавлен:", ""]
-        - name: replace
-          args: [" в ", " "]
-        - name: replace
-          args: ["января", "January {{ .Today.Year }}"]
-        - name: replace
-          args: ["февраля", "February {{ .Today.Year }}"]
-        - name: replace
-          args: ["марта", "March {{ .Today.Year }}"]
-        - name: replace
-          args: ["апреля", "April {{ .Today.Year }}"]
-        - name: replace
-          args: ["мая", "May {{ .Today.Year }}"]
-        - name: replace
-          args: ["июня", "June {{ .Today.Year }}"]
-        - name: replace
-          args: ["июля", "July {{ .Today.Year }}"]
-        - name: replace
-          args: ["августа", "August {{ .Today.Year }}"]
-        - name: replace
-          args: ["сентября", "September {{ .Today.Year }}"]
-        - name: replace
-          args: ["октября", "October {{ .Today.Year }}"]
-        - name: replace
-          args: ["ноября", "November {{ .Today.Year }}"]
-        - name: replace
-          args: ["декабря", "December {{ .Today.Year }}"]
-        - name: re_replace
-          args: ["\\s(\\d\\:)", " 0$1"]
-    date_year:
-      # <span class="gray">Обновлён:</span>&nbsp;3 октября 2019 в&nbsp;6:02
-      selector: div.info
-      filters:
         - name: regexp
-          args: "н:\\s(\\d{1,2} \\D{3,8} \\d{4} в\\s\\d{1,2}:\\d{2})"
-        - name: replace
-          args: ["\xA0", " "]
-        - name: replace
-          args: ["Обновлён:", ""]
-        - name: replace
-          args: ["Добавлен:", ""]
-        - name: replace
-          args: [" в ", " "]
-        - name: replace
-          args: ["января", "January"]
-        - name: replace
-          args: ["февраля", "February"]
-        - name: replace
-          args: ["марта", "March"]
-        - name: replace
-          args: ["апреля", "April"]
-        - name: replace
-          args: ["мая", "May"]
-        - name: replace
-          args: ["июня", "June"]
-        - name: replace
-          args: ["июля", "July"]
-        - name: replace
-          args: ["августа", "August"]
-        - name: replace
-          args: ["сентября", "September"]
-        - name: replace
-          args: ["октября", "October"]
-        - name: replace
-          args: ["ноября", "November"]
-        - name: replace
-          args: ["декабря", "December"]
-        - name: re_replace
-          args: ["\\s(\\d\\:)", " 0$1"]
-    date:
-      text: "{{ if or .Result.date_year .Result.date_noyear }}{{ or .Result.date_year .Result.date_noyear }}{{ else }}now{{ end }}"
-    seeders:
+          args: "^\\s*(\\d+)"
+    _seeders_music:
       selector: div.info
+      optional: true
       filters:
         - name: split
           args: ["|", 0]
-    leechers:
+        - name: trim
+    _leechers_anime:
+      selector: span.peers
+      optional: true
+      filters:
+        - name: replace
+          args: ["\xA0", " "]
+        - name: regexp
+          args: "(?s)^\\s*\\d+\\s+(\\d+)"
+    _leechers_music:
       selector: div.info
+      optional: true
       filters:
         - name: split
           args: ["|", 1]
-    _subtitles:
-      filters:
-        - name: regexp
-          args: "Субтитры:(.+?)\\n"
-    _language:
-      filters:
-        - name: regexp
-          args: "Язык:(.+?)\\n"
+        - name: trim
+    seeders:
+      optional: true
+      text: "{{ if .Result._seeders_anime }}{{ .Result._seeders_anime }}{{ else }}{{ .Result._seeders_music }}{{ end }}"
+    leechers:
+      optional: true
+      text: "{{ if .Result._leechers_anime }}{{ .Result._leechers_anime }}{{ else }}{{ .Result._leechers_music }}{{ end }}"
+    date:
+      text: now
     description:
-      text: "{{ if .Result._subtitles }}Субтитры: {{ .Result._subtitles }}{{ else }}{{ end }} - {{ if .Result._language }}Язык: {{ .Result._language }}{{ else }}{{ end }}"
+      text: "{{ if .Result._format }}{{ .Result._voice_desc }}{{ .Result._subs_desc }}{{ else }}{{ end }}"
     downloadvolumefactor:
       text: 0
     uploadvolumefactor:
