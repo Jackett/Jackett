@@ -401,8 +401,8 @@ namespace Jackett.Common.Indexers.Definitions
             caps.Categories.AddCategoryMapping(2533, TorznabCatType.TVSport, "|- Чемпионат Мира 2018 (игры)");
             caps.Categories.AddCategoryMapping(1952, TorznabCatType.TVSport, "|- Чемпионат Мира 2018 (обзорные передачи, документалистика)");
             caps.Categories.AddCategoryMapping(1621, TorznabCatType.TVSport, "|- Чемпионаты Мира");
+            caps.Categories.AddCategoryMapping(2075, TorznabCatType.TVSport, "|- Россия 2026-2027");
             caps.Categories.AddCategoryMapping(1668, TorznabCatType.TVSport, "|- Россия 2025-2026");
-            caps.Categories.AddCategoryMapping(2075, TorznabCatType.TVSport, "|- Россия 2024-2025");
             caps.Categories.AddCategoryMapping(1613, TorznabCatType.TVSport, "|- Россия/СССР");
             caps.Categories.AddCategoryMapping(1614, TorznabCatType.TVSport, "|- Англия");
             caps.Categories.AddCategoryMapping(1623, TorznabCatType.TVSport, "|- Испания");
@@ -412,13 +412,13 @@ namespace Jackett.Common.Indexers.Definitions
             caps.Categories.AddCategoryMapping(2514, TorznabCatType.TVSport, "|- Украина");
             caps.Categories.AddCategoryMapping(1616, TorznabCatType.TVSport, "|- Другие национальные чемпионаты и кубки");
             caps.Categories.AddCategoryMapping(2014, TorznabCatType.TVSport, "|- Международные турниры");
+            caps.Categories.AddCategoryMapping(1442, TorznabCatType.TVSport, "|- Еврокубки 2026-2027");
             caps.Categories.AddCategoryMapping(1491, TorznabCatType.TVSport, "|- Еврокубки 2025-2026");
-            caps.Categories.AddCategoryMapping(1442, TorznabCatType.TVSport, "|- Еврокубки 2024-2025");
-            caps.Categories.AddCategoryMapping(1987, TorznabCatType.TVSport, "|- Еврокубки 2011-2024");
+            caps.Categories.AddCategoryMapping(1987, TorznabCatType.TVSport, "|- Еврокубки 2011-2025");
             caps.Categories.AddCategoryMapping(1617, TorznabCatType.TVSport, "|- Еврокубки");
             caps.Categories.AddCategoryMapping(1620, TorznabCatType.TVSport, "|- Чемпионаты Европы");
             caps.Categories.AddCategoryMapping(1998, TorznabCatType.TVSport, "|- Товарищеские турниры и матчи");
-            caps.Categories.AddCategoryMapping(1343, TorznabCatType.TVSport, "|- Обзорные и аналитические передачи 2018-2025");
+            caps.Categories.AddCategoryMapping(1343, TorznabCatType.TVSport, "|- Обзорные и аналитические передачи 2018-2026");
             caps.Categories.AddCategoryMapping(751, TorznabCatType.TVSport, "|- Обзорные и аналитические передачи");
             caps.Categories.AddCategoryMapping(497, TorznabCatType.TVSport, "|- Документальные фильмы (футбол)");
             caps.Categories.AddCategoryMapping(1697, TorznabCatType.TVSport, "|- Мини-футбол/Пляжный футбол");
