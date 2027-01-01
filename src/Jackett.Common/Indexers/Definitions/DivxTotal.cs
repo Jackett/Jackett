@@ -54,6 +54,7 @@ namespace Jackett.Common.Indexers.Definitions
         public override TorznabCapabilities TorznabCaps => SetCapabilities();
 
         private const string DownloadLink = "/download_tt.php";
+        private const string LatestSeriesPath = "series/";
         private const int MaxNrOfResults = 100;
         private const int MaxPageLoads = 3;
 
@@ -138,6 +139,16 @@ namespace Jackett.Common.Indexers.Definitions
 
             // we remove parts from the original query
             newQuery = ParseQuery(newQuery);
+
+            // the site search without a term returns the newest torrents, but they are almost always movies
+            var trackerCats = MapTorznabCapsToTrackers(newQuery);
+            if (string.IsNullOrWhiteSpace(newQuery.SearchTerm) && trackerCats.Contains(DivxTotalCategories.Series))
+            {
+                releases.AddRange(await PerformLatestSeriesQueryAsync(newQuery));
+                if (trackerCats.Count == 1)
+                    return releases;
+            }
+
             var qc = new NameValueCollection { { "s", newQuery.SearchTerm } };
 
             var page = 1;
@@ -193,6 +204,32 @@ namespace Jackett.Common.Indexers.Definitions
             } while (page <= MaxPageLoads &&
                     releases.Count < MaxNrOfResults &&
                     !IsLastPageOfQueryResult(htmlDocument));
+
+            return releases;
+        }
+
+        private async Task<IEnumerable<ReleaseInfo>> PerformLatestSeriesQueryAsync(TorznabQuery query)
+        {
+            var releases = new List<ReleaseInfo>();
+
+            var htmlString = await LoadWebPageAsync(SiteLink + LatestSeriesPath);
+            var cards = ParseHtmlIntoDocument(htmlString).QuerySelectorAll("div.serie-card");
+            foreach (var card in cards)
+            {
+                try
+                {
+                    var detailsStr = card.QuerySelector("a").GetAttribute("href");
+                    var publishDate = TryToParseDate(card.QuerySelector("p.seccontfetam")?.TextContent.Trim(), DateTime.Now);
+                    var episodes = await ParseSeriesReleaseAsync(query, detailsStr, DivxTotalCategories.Series, publishDate);
+
+                    // the newest episodes are the first ones. Limited so a long series does not hide the others
+                    releases.AddRange(episodes.Take(MaxNrOfResults / cards.Length));
+                }
+                catch (Exception ex)
+                {
+                    logger.Error($"DivxTotal: Error while parsing series '{card.ToHtmlPretty()}':\n\n{ex}");
+                }
+            }
 
             return releases;
         }
@@ -287,7 +324,7 @@ namespace Jackett.Common.Indexers.Definitions
             var htmlString = await LoadWebPageAsync(detailsStr);
             var htmlDocument = ParseHtmlIntoDocument(htmlString);
 
-            var tables = htmlDocument.QuerySelectorAll("table.rwd-table");
+            var tables = htmlDocument.QuerySelectorAll("table.series-eps-table, table.rwd-table");
             foreach (var table in tables)
             {
                 var rows = table.QuerySelectorAll("tbody > tr");
@@ -305,6 +342,8 @@ namespace Jackett.Common.Indexers.Definitions
                         continue;
 
                     var downloadLink = GetDownloadLink(row);
+                    if (downloadLink == null)
+                        continue;
 
                     seriesReleases.Add(GenerateRelease(episodeTitle, detailsStr, downloadLink, cat, publishDate, DivxTotalFizeSizes.Series));
                 }
@@ -431,11 +470,11 @@ namespace Jackett.Common.Indexers.Definitions
 
         private static string ParseDivxTotalSeriesTitle(string episodeTitle, TorznabQuery query)
         {
-            // episodeTitle = American Horror Story6x04
+            // episodeTitle = American Horror Story6x04 or American Horror Story 6x04
             var newTitle = episodeTitle;
             try
             {
-                var r = new Regex("(([0-9]+)x([0-9]+)[^0-9]*)$", RegexOptions.IgnoreCase);
+                var r = new Regex(@"(\s*([0-9]+)x([0-9]+)[^0-9]*)$", RegexOptions.IgnoreCase);
                 var m = r.Match(newTitle);
                 if (m.Success)
                 {
