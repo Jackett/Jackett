@@ -391,3 +391,44 @@ input#searchquery {
 #searchResults .indexers .no-results{
     color: Grey;
 }
+
+.app-error {
+    color: #c9302c;
+    overflow-wrap: anywhere;
+}
+
+#apps table, .app-results table {
+    border-bottom: 1px solid #ddd;
+}
+
+#app-localhost-warning, #app-external-warning, .app-setup-message {
+    display: none;
+}
+
+.app-categories .multiselect {
+    white-space: normal;
+    text-align: left;
+}
+
+.app-categories .label {
+    display: inline-block;
+    margin: 2px 0;
+    font-size: 85%;
+}
+
+.app-categories .app-subcategory > a > label {
+    padding-left: 60px;
+}
+
+.app-setup-message {
+    margin-bottom: 0;
+    overflow-wrap: anywhere;
+}
+
+.app-confirm-backdrop {
+    z-index: 1055;
+}
+
+.app-confirm-modal {
+    z-index: 1060;
+}

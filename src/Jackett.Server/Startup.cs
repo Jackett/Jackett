@@ -260,6 +260,7 @@ namespace Jackett.Server
         {
             var elapsed = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
             Helper.Logger.Info($"Jackett startup finished in {elapsed:0.000} s");
+            Helper.AppSyncService.Start();
         }
 
         private static void OnStopped() => Helper.Logger.Info("Jackett stopped");

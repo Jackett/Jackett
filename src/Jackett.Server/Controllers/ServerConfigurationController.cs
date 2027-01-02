@@ -29,11 +29,12 @@ namespace Jackett.Server.Controllers
         private readonly ICacheService cacheService;
         private readonly IUpdateService updater;
         private readonly ILogCacheService logCache;
+        private readonly IAppSyncService appSyncService;
         private readonly Logger logger;
 
         public ServerConfigurationController(IConfigurationService c, IServerService s, IProcessService p,
             IIndexerManagerService i, ISecurityService ss, ICacheService cs, IUpdateService u, ILogCacheService lc,
-            Logger l, ServerConfig sc)
+            IAppSyncService a, Logger l, ServerConfig sc)
         {
             configService = c;
             serverConfig = sc;
@@ -44,6 +45,7 @@ namespace Jackett.Server.Controllers
             cacheService = cs;
             updater = u;
             logCache = lc;
+            appSyncService = a;
             logger = l;
         }
 
@@ -82,6 +84,7 @@ namespace Jackett.Server.Controllers
             var originalPort = serverConfig.Port;
             var originalLocalBindAddress = serverConfig.LocalBindAddress;
             var originalAllowExternal = serverConfig.AllowExternal;
+            var originalBaseUrlOverride = serverConfig.BaseUrlOverride;
             var port = config.port;
             var local_bind_address = config.local_bind_address;
             var external = config.external;
@@ -272,7 +275,13 @@ namespace Jackett.Server.Controllers
                 Helper.RestartWebHost();
             }
             else
+            {
                 SetEnhancedLogLevel(enhancedLogging);
+
+                // the apps that use the default Jackett URL need the new one. If the host restarts, it syncs anyway
+                if (baseUrlOverride != originalBaseUrlOverride)
+                    appSyncService.RequestSyncAfterBaseUrlChange();
+            }
 
             serverConfig.ConfigChanged();
 

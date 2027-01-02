@@ -21,6 +21,7 @@
    - [Other Installation Methods](#other-installation-methods)
 5. [Uninstallation](#uninstallation)
 6. [Configuration](#configuration)
+   - [Syncing Indexers with Sonarr, Radarr and Lidarr](#syncing-indexers-with-sonarr-radarr-and-lidarr)
    - [Running Behind Reverse Proxy](#running-behind-reverse-proxy)
    - [Search Cache](#search-cache)
    - [Torznab Cache](#torznab-cache)
@@ -1022,6 +1023,35 @@ curl -sSL https://raw.githubusercontent.com/Jackett/Jackett/master/uninstall_jac
 ---
 
 ## Configuration
+
+### Syncing Indexers with Sonarr, Radarr and Lidarr
+
+Jackett can add its configured indexers to Sonarr, Radarr and Lidarr, and keep them up to date.
+
+**Setup Instructions:**
+
+1. In the **Apps** section of the dashboard, click **Add app** and fill in:
+   - **App URL:** the address of the app, as seen from Jackett
+   - **App API key:** in the app, go to Settings > General
+   - **Jackett URL:** the address of Jackett, as seen from the app. By default it is the **Base URL override**. With Docker, do not use `localhost`
+
+2. Check the preview. The app is added disabled, so nothing has changed in it yet
+
+3. Click **Enable and sync**
+
+All the enabled apps are synced when Jackett starts, when an indexer changes and every 6 hours. Only the indexers with categories that the app supports are added. The categories can be changed in **Sync categories** and, for Sonarr, **Sync anime categories**. The changes made to them in the app are replaced in the next sync. An indexer added by Jackett is removed from the app when it no longer has any of the selected categories.
+
+**Minimum seeders** and **Seed ratio** are applied to all the indexers added by Jackett. Leave them empty to set them per indexer in the app.
+
+If the app uses HTTPS with a self-signed certificate, start Jackett with `--IgnoreSslErrors=true`. This also applies to the connections with the trackers.
+
+**Removing Indexers:**
+
+- **From all the apps:** delete the indexer in Jackett
+- **From one app:** edit the app and select it in **Excluded indexers**
+- **All of them:** delete the app in Jackett with the option **Also remove its indexers from the app**
+
+**Note:** The apps test each indexer before saving it, so the ones that do not work or have no results are rejected. See the reason in **Results**. The indexers that you added manually are never changed.
 
 ### Running Behind Reverse Proxy
 

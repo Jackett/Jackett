@@ -1,5 +1,6 @@
 var basePath = '';
 var baseUrl = '';
+var externalAccess = false;
 
 var indexers = [];
 var configuredIndexers = [];
@@ -116,6 +117,7 @@ function loadJackettSettings() {
             baseUrl = '';
         }
 
+        externalAccess = data.external;
         api.key = data.api_key;
 
         $("#jackett-savedir").val(data.blackholedir);
@@ -161,6 +163,7 @@ function loadJackettSettings() {
 }
 
 function reloadIndexers() {
+    watchApps();
     $('#filters').hide();
     $('#indexers').hide();
     api.getAllIndexers(function (data) {
@@ -1456,7 +1459,454 @@ function updateSearchResultTable(element, results) {
     return datatable;
 }
 
+var apps = [];
+var appsPollTimer = null;
+var appTypes = [
+    { name: "Sonarr", url: "http://sonarr:8989" },
+    { name: "Radarr", url: "http://radarr:7878" },
+    { name: "Lidarr", url: "http://lidarr:8686" }
+];
+// The results are displayed in this order, after the errors
+var appResultTexts = {
+    Create: { label: "success", done: "Added", preview: "Will be added" },
+    Update: { label: "info", done: "Updated", preview: "Will be updated" },
+    Delete: { label: "warning", done: "Deleted", preview: "Will be deleted" },
+    UpToDate: { label: "success", done: "Up to date", preview: "Up to date" },
+    AlreadyExists: { label: "default", done: "Already existed, not changed", preview: "Already exists, will not be changed" },
+    NoMatchingCategories: { label: "default", done: "No matching categories", preview: "No matching categories" },
+    Excluded: { label: "default", done: "Excluded", preview: "Excluded" }
+};
+
+// Changes in the indexers or in the apps start a sync a few seconds later, so keep looking until it is over
+function watchApps() {
+    var minimumEnd = Date.now() + 8000;
+
+    function poll() {
+        clearTimeout(appsPollTimer);
+        api.getApps(function (data) {
+            if (!Array.isArray(data))
+                return; // the session has expired
+
+            if (JSON.stringify(data) !== JSON.stringify(apps) || $("#apps").is(":empty")) {
+                apps = data;
+                displayApps();
+            }
+
+            var enabledApps = apps.filter(a => a.Enabled);
+            if (enabledApps.length > 0 && (Date.now() < minimumEnd || enabledApps.some(a => a.IsSyncing))) {
+                clearTimeout(appsPollTimer);
+                appsPollTimer = setTimeout(poll, 2000);
+            }
+        }).fail(function () {
+            // Jackett may be restarting
+            clearTimeout(appsPollTimer);
+            appsPollTimer = setTimeout(poll, 5000);
+        });
+    }
+
+    poll();
+}
+
+function getAppStatus(app) {
+    if (app.IsSyncing)
+        return { label: "primary", text: app.Progress ? "Syncing" : "Waiting" };
+    if (!app.Enabled)
+        return { label: "default", text: "Disabled" };
+    if (!app.LastResult)
+        return { label: "default", text: "Not synced yet" };
+    if (app.LastResult.Error)
+        return { label: "danger", text: "Error" };
+
+    var failed = app.LastResult.Indexers.filter(i => i.Error).length;
+    if (failed > 0)
+        return { label: "warning", text: failed + (failed == 1 ? " indexer failed" : " indexers failed") };
+    return { label: "success", text: "Synced" };
+}
+
+function displayApps() {
+    var appsTemplate = Handlebars.compile($("#apps-table").html());
+    var appsTable = $(appsTemplate({
+        apps: apps.map(function (app) {
+            var status = getAppStatus(app);
+            return Object.assign({ status: status.text, status_label: status.label }, app);
+        })
+    }));
+
+    function onClick(selector, action) {
+        appsTable.find(selector).click(function () {
+            var id = $(this).closest("tr").data("id");
+            action(apps.find(a => a.Id == id), $(this));
+        });
+    }
+
+    onClick(".app-button-sync", function (app) {
+        api.syncApp(app.Id, watchApps).fail(notifyAppError);
+        watchApps();
+    });
+    onClick(".app-button-enable", function (app, button) {
+        button.prop("disabled", true);
+        confirmDeletedIndexers(app.Id, getEnableRequest(app)).done(function (isConfirmed) {
+            if (isConfirmed)
+                enableApp(app);
+        }).fail(notifyAppError).always(function () {
+            button.prop("disabled", false);
+        });
+    });
+    onClick(".app-button-preview", previewApp);
+    onClick(".app-button-results", function (app) {
+        displayAppResults(app, app.LastResult, false);
+    });
+    onClick(".app-button-edit", displayAppSetup);
+    onClick(".app-button-delete", displayAppDelete);
+
+    $("#apps").empty().append(appsTable);
+    $("#jackett-sync-apps").prop("disabled", !apps.some(a => a.Enabled && !a.IsSyncing));
+}
+
+function getAppError(xhr) {
+    return xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : "Request to Jackett server failed";
+}
+
+// The error may contain text sent by the app
+function notifyAppError(xhr) {
+    doNotify($("<div>").text(getAppError(xhr)).html(), "danger", "glyphicon glyphicon-alert");
+}
+
+function getEnableRequest(app) {
+    return {
+        Name: app.Name,
+        Type: app.Type,
+        Url: app.Url,
+        JackettUrl: app.JackettUrl,
+        NameSuffix: app.NameSuffix,
+        ExcludedIndexers: app.ExcludedIndexers,
+        SyncCategories: app.SyncCategories,
+        SyncAnimeCategories: app.SyncAnimeCategories,
+        IndexerSettings: app.IndexerSettings,
+        Enabled: true
+    };
+}
+
+// The sync starts by itself after the app is saved, so this is the last chance to cancel it
+function confirmDeletedIndexers(appId, request) {
+    if (!request.Enabled)
+        return $.when(true);
+
+    return api.previewAppUpdate(appId, request).then(function (result) {
+        var names = result.Indexers.filter(i => i.Action == "Delete").map(i => i.Name);
+        return (!result.Error && names.length == 0) || displayAppConfirm({
+            name: request.Name,
+            error: result.Error,
+            indexers: names
+        });
+    });
+}
+
+function displayAppConfirm(context) {
+    var confirmTemplate = Handlebars.compile($("#app-confirm-modal").html());
+    var dialog = $(confirmTemplate(context));
+    var result = $.Deferred();
+    var isConfirmed = false;
+    var parent = $(".modal.in");
+
+    // Bootstrap doesn't support stacked modals, so the alignment, the scroll and the focus are handled here
+    if (parent.length > 0) {
+        dialog.css({
+            left: parent.css("padding-left"),
+            right: parent[0].offsetWidth - parent[0].clientWidth + parseFloat(parent.css("padding-right"))
+        });
+    }
+    dialog.find(".app-confirm-continue").click(function () {
+        isConfirmed = true;
+        dialog.modal("hide");
+    });
+    dialog.on("hidden.bs.modal", function () {
+        dialog.remove();
+        $("body").toggleClass("modal-open", parent.length > 0);
+        parent.focus();
+        result.resolve(isConfirmed);
+    });
+
+    $("#modals").append(dialog);
+    dialog.modal("show");
+    dialog.data("bs.modal").$backdrop.addClass("app-confirm-backdrop");
+    return result.promise();
+}
+
+function enableApp(app) {
+    api.updateApp(app.Id, getEnableRequest(app), function () {
+        doNotify("App enabled. The sync starts in a few seconds.", "success", "glyphicon glyphicon-ok");
+        watchApps();
+    }).fail(notifyAppError);
+}
+
+function previewApp(app, button) {
+    if (button)
+        button.prop("disabled", true);
+
+    api.previewApp(app.Id, function (result) {
+        displayAppResults(app, result, true);
+    }).fail(notifyAppError).always(function () {
+        if (button)
+            button.prop("disabled", false);
+    });
+}
+
+function displayAppDelete(app) {
+    var deleteTemplate = Handlebars.compile($("#app-delete-modal").html());
+    var dialog = $(deleteTemplate({ name: app.Name }));
+    var button = dialog.find(".app-delete-confirm");
+
+    button.click(function () {
+        button.prop("disabled", true).find(".glyphicon").addClass("spinner");
+        dialog.find(".app-setup-message").hide();
+        api.deleteApp(app.Id, dialog.find("#app-remove-indexers").is(":checked"), function () {
+            dialog.modal("hide");
+        }).fail(function (xhr) {
+            dialog.find(".app-setup-message").text("The app was not deleted. " + getAppError(xhr)).show();
+        }).always(function () {
+            button.prop("disabled", false).find(".glyphicon").removeClass("spinner");
+            watchApps();
+        });
+    });
+
+    $("#modals").html(dialog);
+    dialog.modal("show");
+}
+
+function displayAppResults(app, result, isPreview) {
+    var actions = Object.keys(appResultTexts);
+    var getOrder = indexer => indexer.Error ? -1 : actions.indexOf(indexer.Action);
+    var indexers = result.Indexers.slice().sort((a, b) => getOrder(a) - getOrder(b));
+    var resultsTemplate = Handlebars.compile($("#app-results-modal").html());
+    var dialog = $(resultsTemplate({
+        title: app.Name + (isPreview ? " - Preview" : " - Last sync"),
+        error: result.Error,
+        indexers: indexers.map(function (indexer) {
+            var texts = appResultTexts[indexer.Action];
+            return Object.assign({
+                label: indexer.Error ? "danger" : texts.label,
+                text: indexer.Error ? "Error" : (isPreview ? texts.preview : texts.done)
+            }, indexer);
+        }),
+        can_enable: isPreview && !app.Enabled && !result.Error
+    }));
+
+    dialog.find(".app-results-enable").click(function () {
+        dialog.modal("hide");
+        enableApp(app);
+    });
+
+    $("#modals").html(dialog);
+    dialog.modal("show");
+}
+
+// Shown instead of the saved API key, which is never sent to the browser
+var savedApiKeyMask = "****************";
+
+function displayAppSetup(app) {
+    var isNew = !app;
+    var defaultJackettUrl = baseUrl ? baseUrl + basePath : "";
+    app = app || {
+        Type: appTypes[0].name,
+        Name: appTypes[0].name,
+        JackettUrl: defaultJackettUrl ? "" : window.location.origin + basePath,
+        ExcludedIndexers: []
+    };
+
+    var excludedIds = app.ExcludedIndexers.map(id => id.toLowerCase());
+    var selectableIndexers = configuredIndexers
+        .map(i => ({ id: i.id, name: i.name, excluded: excludedIds.includes(i.id.toLowerCase()) }));
+    // not in the list, but they have to be kept in case they are configured again
+    var hiddenExcludedIds = app.ExcludedIndexers
+        .filter(id => !configuredIndexers.some(i => i.id.toLowerCase() == id.toLowerCase()));
+
+    var setupTemplate = Handlebars.compile($("#app-setup-modal").html());
+    var dialog = $(setupTemplate({
+        app: app,
+        types: appTypes,
+        indexers: selectableIndexers,
+        saved_api_key: app.HasApiKey ? savedApiKeyMask : "",
+        default_jackett_url: defaultJackettUrl
+    }));
+    var message = dialog.find(".app-setup-message");
+    var buttons = dialog.find(".app-setup-test, .app-setup-save");
+
+    function getValue(id) {
+        return dialog.find(id).val().trim();
+    }
+
+    function getNumber(id) {
+        var value = getValue(id);
+        return value === "" ? null : Number(value);
+    }
+
+    var appCategories = null;
+
+    function getCategories(id, field, defaultField) {
+        if (!appCategories)
+            return app[field];
+        var defaults = appCategories[dialog.find("#app-type").val()][defaultField];
+        var selected = (dialog.find(id).val() || []).map(Number);
+        var isDefault = !defaults || (selected.length == defaults.length && selected.every(c => defaults.includes(c)));
+        return isDefault ? null : selected;
+    }
+
+    function displayCategories(selected) {
+        if (!appCategories)
+            return;
+        var type = dialog.find("#app-type").val();
+        var categories = appCategories[type];
+        fillCategories(dialog.find("#app-categories"), categories, selected.SyncCategories || categories.DefaultCategories);
+        fillCategories(dialog.find("#app-anime-categories"), categories,
+            selected.SyncAnimeCategories || categories.DefaultAnimeCategories || []);
+        dialog.find("#app-anime-categories-group").toggle(categories.DefaultAnimeCategories !== null);
+    }
+
+    function fillCategories(select, categories, selectedIds) {
+        function addOption(category, parent) {
+            var name = parent ? category.Name.replace(parent.Name + "/", "") : category.Name;
+            $("<option>", { value: category.ID, text: name + " (" + category.ID + ")" })
+                .data("name", category.Name)
+                .toggleClass("app-subcategory", !!parent)
+                .prop("selected", selectedIds.includes(category.ID))
+                .appendTo(select);
+        }
+
+        select.empty();
+        categories.AvailableCategories.forEach(function (category) {
+            addOption(category);
+            category.SubCategories.forEach(subcategory => addOption(subcategory, category));
+        });
+        select.multiselect("rebuild");
+    }
+
+    function getRequest() {
+        return {
+            Name: getValue("#app-name"),
+            Type: dialog.find("#app-type").val(),
+            Url: getValue("#app-url"),
+            ApiKey: getValue("#app-api-key") == savedApiKeyMask ? "" : getValue("#app-api-key"),
+            JackettUrl: getValue("#app-jackett-url"),
+            NameSuffix: getValue("#app-name-suffix"),
+            ExcludedIndexers: (dialog.find("#app-excluded").val() || []).concat(hiddenExcludedIds),
+            SyncCategories: getCategories("#app-categories", "SyncCategories", "DefaultCategories"),
+            SyncAnimeCategories: getCategories("#app-anime-categories", "SyncAnimeCategories", "DefaultAnimeCategories"),
+            IndexerSettings: {
+                MinimumSeeders: getNumber("#app-minimum-seeders"),
+                SeedRatio: getNumber("#app-seed-ratio")
+            },
+            Enabled: dialog.find("#app-enabled").is(":checked")
+        };
+    }
+
+    function showMessage(text, type) {
+        message.removeClass("alert-success alert-danger").addClass("alert-" + type).text(text).show();
+    }
+
+    function send(button, request) {
+        var originalContent = button.html();
+        message.hide();
+        buttons.prop("disabled", true);
+        button.html($("#spinner").html());
+        request.fail(function (xhr) {
+            showMessage(getAppError(xhr), "danger");
+        }).always(function () {
+            button.html(originalContent);
+            buttons.prop("disabled", false);
+        });
+    }
+
+    dialog.find("#app-type").change(function () {
+        var type = appTypes.find(t => t.name == $(this).val());
+        dialog.find("#app-url").attr("placeholder", type.url);
+        if (appTypes.some(t => t.name == getValue("#app-name")))
+            dialog.find("#app-name").val(type.name);
+        displayCategories({});
+    });
+    api.getAppCategories(function (data) {
+        appCategories = data;
+        displayCategories(app);
+    }).fail(notifyAppError);
+    // not triggered as a change, because it must not rename the app
+    dialog.find("#app-url").attr("placeholder", appTypes.find(t => t.name == app.Type).url);
+
+    dialog.find("#app-jackett-url").on("input", function () {
+        var url = getValue("#app-jackett-url") || defaultJackettUrl;
+        var isLocal = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])([:\/]|$)/i.test(url);
+        dialog.find("#app-localhost-warning").toggle(isLocal);
+        dialog.find("#app-external-warning").toggle(!isLocal && !externalAccess && url !== "");
+    });
+
+    if (app.HasApiKey) {
+        dialog.find("#app-api-key").focus(function () {
+            if (this.value == savedApiKeyMask)
+                this.value = "";
+        }).blur(function () {
+            if (this.value.trim() == "")
+                this.value = savedApiKeyMask;
+        });
+    }
+
+    dialog.find(".app-setup-test").click(function () {
+        send($(this), api.testApp(app.Id, getRequest(), function () {
+            showMessage("Connected to " + dialog.find("#app-type").val() + ".", "success");
+        }));
+    });
+
+    dialog.find(".app-setup-form").submit(function (event) {
+        event.preventDefault();
+        if (buttons.prop("disabled"))
+            return;
+
+        var onSuccess = function (savedApp) {
+            dialog.one("hidden.bs.modal", function () {
+                if (isNew)
+                    previewApp(savedApp);
+            }).modal("hide");
+            watchApps();
+        };
+        var request = getRequest();
+        send(dialog.find(".app-setup-save"), isNew
+            ? api.addApp(request, onSuccess)
+            : confirmDeletedIndexers(app.Id, request)
+                .then(isConfirmed => isConfirmed ? api.updateApp(app.Id, request, onSuccess) : null));
+    });
+
+    $("#modals").html(dialog);
+    dialog.find("#app-jackett-url").trigger("input");
+    dialog.find("#app-categories, #app-anime-categories").multiselect({
+        maxHeight: 300,
+        buttonWidth: "100%",
+        enableHTML: true,
+        optionClass: element => $(element).attr("class") || "",
+        buttonTitle: () => "",
+        buttonText: options => options.length == 0 ? "None" : options.get()
+            .map(option => $("<span>", { "class": "label label-primary", text: $(option).data("name") }).prop("outerHTML"))
+            .join(" ")
+    });
+    dialog.find("#app-excluded").multiselect({
+        maxHeight: 300,
+        enableFiltering: true,
+        enableCaseInsensitiveFiltering: true,
+        nonSelectedText: "None",
+        disableIfEmpty: true,
+        // it would also be shown when there are indexers but none is selected
+        disabledText: selectableIndexers.length == 0 ? "No configured indexers yet" : ""
+    });
+    dialog.modal("show");
+}
+
 function bindUIButtons() {
+    $("#jackett-add-app").click(function () {
+        displayAppSetup();
+    });
+
+    $("#jackett-sync-apps").click(function () {
+        api.syncAllApps(watchApps).fail(notifyAppError);
+        watchApps();
+    });
+
     $('body').on('click', '.downloadlink', function (e, b) {
         $(e.target).addClass('jackettdownloaded');
     });

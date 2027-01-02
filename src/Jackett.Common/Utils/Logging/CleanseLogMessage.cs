@@ -43,6 +43,11 @@ namespace Jackett.Common.Utils.Logging
             new Regex(@"(?:avistaz|exoticaz|cinemaz|privatehd)\.[a-z]{2,3}/rss/download/(?<secret>[^&=]+?)/(?<secret>[^&=]+?)\.torrent", RegexOptions.Compiled | RegexOptions.IgnoreCase),
             new Regex(@"(?:animebytes)\.[a-z]{2,3}/torrent/[0-9]+/download/(?<secret>[^&=]+?)[""]", RegexOptions.Compiled | RegexOptions.IgnoreCase),
             new Regex(@"""(info_hash|token|((pass|rss)[- _]?key))"":""(?<secret>[^&=]+?)""", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+
+            // API keys in JSON, including the name/value fields used by Sonarr, Radarr and Lidarr, and in headers
+            new Regex(@"""(x-)?api[-_ ]?key""\s*:\s*""(?<secret>[^""]+)""", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+            new Regex(@"""name""\s*:\s*""apiKey""[^{}]*?""value""\s*:\s*""(?<secret>[^""]+)""", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+            new Regex(@"\bx-api-key\s*[:=]\s*(?<secret>[^\s"",;]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
         };
 
         public static string Cleanse(string message)

@@ -85,5 +85,57 @@ var api = {
 	        cache: false,
 	        success: callback
 	    });
+	},
+
+	getApps: function(callback) {
+	    return $.get(this.getApiPath("apps"), callback);
+	},
+
+	// some of the responses have no content, so the data type is not set
+	sendAppRequest: function(method, action, data, callback) {
+	    return $.ajax({
+	        url: this.getApiPath("apps", action),
+	        type: method,
+	        data: data === null ? undefined : JSON.stringify(data),
+	        contentType: 'application/json',
+	        cache: false,
+	        success: callback
+	    });
+	},
+
+	getAppCategories: function(callback) {
+	    return this.sendAppRequest('GET', "categories", null, callback);
+	},
+
+	addApp: function(app, callback) {
+	    return this.sendAppRequest('POST', undefined, app, callback);
+	},
+
+	updateApp: function(appId, app, callback) {
+	    return this.sendAppRequest('PUT', appId, app, callback);
+	},
+
+	deleteApp: function(appId, removeIndexers, callback) {
+	    return this.sendAppRequest('DELETE', appId + (removeIndexers ? "?removeIndexers=true" : ""), null, callback);
+	},
+
+	testApp: function(appId, app, callback) {
+	    return this.sendAppRequest('POST', "test" + (appId ? "?id=" + encodeURIComponent(appId) : ""), app, callback);
+	},
+
+	previewApp: function(appId, callback) {
+	    return this.sendAppRequest('POST', appId + "/preview", null, callback);
+	},
+
+	previewAppUpdate: function(appId, app) {
+	    return this.sendAppRequest('POST', appId + "/preview-update", app);
+	},
+
+	syncApp: function(appId, callback) {
+	    return this.sendAppRequest('POST', appId + "/sync", null, callback);
+	},
+
+	syncAllApps: function(callback) {
+	    return this.sendAppRequest('POST', "sync", null, callback);
 	}
 }
