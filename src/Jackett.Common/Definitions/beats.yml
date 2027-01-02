@@ -1,0 +1,150 @@
+---
+id: beats
+name: BEATS
+description: "BEATS is a Private Torrent Tracker for MUSIC"
+language: en-US
+type: private
+encoding: UTF-8
+links:
+  - https://beatstudio.click/
+
+caps:
+  categorymappings:
+    - {id: 11, cat: Audio, desc: "Afrobeats, Alternative, Ambient, Americana, Apps, Alternative Rock, Acid Jazz"}
+    - {id: 1, cat: Audio, desc: "Blues, Bluegrass, Bossa Nova, Breakbeat, Blues Rock, Box Sets, Books"}
+    - {id: 2, cat: Audio, desc: "Classical, Country, Calypso, Chamber Music, Country Rock, Christmas"}
+    - {id: 3, cat: Audio, desc: "Disco, Drum and Bass, Dubstep, Dancehall"}
+    - {id: 5, cat: Audio, desc: "Electronic (EDM), Emo, Eurodance, Experimental, Easy Listening"}
+    - {id: 6, cat: Audio, desc: "Folk, Funk, Flamenco, Freestyle, Folk Rock, Freakbeat"}
+    - {id: 4, cat: Audio, desc: "Gospel, Grunge, Glam Rock, Garage"}
+    - {id: 7, cat: Audio, desc: "Hip-Hop, House, Hard Rock, Heavy Metal"}
+    - {id: 8, cat: Audio, desc: "Indie, Industrial, Irish Folk, Italo Disco"}
+    - {id: 9, cat: Audio, desc: "Jazz, J-Pop, Jungle, Jazz Fusion"}
+    - {id: 12, cat: Audio, desc: "K-Pop, Klezmer, Krautrock"}
+    - {id: 13, cat: Audio, desc: "Latin, Lo-fi, Lounge, Lovers Rock"}
+    - {id: 14, cat: Audio, desc: "Metal, Motown, Mariachi, Mambo, Music Videos, Magazines, Mod"}
+    - {id: 15, cat: Audio, desc: "Neo-Soul, New Age, New Wave, Nu Metal, New Grass"}
+    - {id: 16, cat: Audio, desc: "Opera, Outlaw Country, Orchestral"}
+    - {id: 17, cat: Audio, desc: "Pop, Punk, Psychedelic Rock, Phonk, Progressive rock"}
+    - {id: 18, cat: Audio, desc: "Québécois Folk, Quiet Storm"}
+    - {id: 19, cat: Audio, desc: "Rock, Reggae, R&B, Rap, Rock & Roll"}
+    - {id: 20, cat: Audio, desc: "Soul, Ska, Synth-pop, Shoegaze, Soft Rock"}
+    - {id: 21, cat: Audio, desc: "Techno, Trance, Trap, Trip-Hop"}
+    - {id: 22, cat: Audio, desc: "Underground Hip-Hop, UK Garage, Urbano Latino"}
+    - {id: 23, cat: Audio, desc: "Vaporwave, Vocal Jazz, Vaudeville, Various Artists"}
+    - {id: 24, cat: Audio, desc: "Waltz, Western Swing, World Music"}
+    - {id: 25, cat: Audio, desc: "Xeric / Experimental Electronic, Xmas"}
+    - {id: 26, cat: Audio, desc: "Yacht Rock, Yuletide / Holiday"}
+    - {id: 27, cat: Audio, desc: "Zamba, Zarzuela, Zamrock, Zydeco"}
+
+  modes:
+    search: [q]
+    music-search: [q]
+
+settings:
+  - name: cookie
+    type: text
+    label: Cookie
+  - name: info_cookie
+    type: info_cookie
+  - name: freeleech
+    type: checkbox
+    label: Filter freeleech only
+    default: false
+  - name: sort
+    type: select
+    label: Sort requested from site
+    default: 3
+    options:
+      3: created
+      4: size
+      5: seeders
+      2: title
+  - name: type
+    type: select
+    label: Order requested from site
+    default: 2
+    options:
+      2: desc
+      1: asc
+  - name: info
+    type: info
+    label: Results Per Page
+    default: For best results, change the <b>Torrents per page:</b> setting to <b>100</b> on your account profile. Default is <i>20</i>.
+
+login:
+  # using cookie nethod because using index.php?page=login with form or post, returns 419 Page Expired
+  method: cookie
+  inputs:
+    cookie: "{{ .Config.cookie }}"
+  test:
+    path: index.php
+    selector: a[href^="logout.php"]
+
+search:
+  paths:
+    # https://beatstudio.click/index.php?page=torrents&search=&category=0&active=0
+    - path: index.php
+  inputs:
+    page: torrents
+    search: "{{ .Keywords }}"
+    category: "{{ range .Categories }}{{.}};{{end}}"
+    # 0 filename, 1 file&descr, 2 descr, 3 uploaders, 18 genre, 4 imdb
+    options: 0
+    # 0 all, 1 active only, 2 dead only
+    active: 0
+    order: "{{ .Config.sort }}"
+    by: "{{ .Config.type }}"
+
+  keywordsfilters:
+    - name: re_replace
+      args: ["\\.", " "]
+
+  rows:
+    selector: "table.lista > tbody > tr:has(a[href^=\"download.php?id=\"]){{ if .Config.freeleech }}:has(img[src=\"images/freeleech.gif\"]){{ else }}{{ end }}"
+
+  fields:
+    category:
+      selector: a[href^="index.php?page=torrents&category="]
+      attribute: href
+      filters:
+        - name: querystring
+          args: category
+    title:
+      selector: a[href^="/index.php?page=torrent-details&id="]
+    details:
+      selector: a[href^="/index.php?page=torrent-details&id="]
+      attribute: href
+    download:
+      selector: a[href^="download.php?id="]
+      attribute: href
+    poster:
+      selector: a[href^="/index.php?page=torrent-details&id="]
+      attribute: onmouseover
+      filters:
+        - name: regexp
+          args: src=([^\s]+)
+    date:
+      # auto adjusted by site account profile
+      selector: td:nth-child(6)
+      filters:
+        - name: dateparse
+          args: "dd/MM/yyyy"
+    seeders:
+      selector: td:nth-child(7)
+    leechers:
+      selector: td:nth-child(8)
+    grabs:
+      selector: td:nth-child(9)
+    size:
+      selector: td:nth-child(10)
+    downloadvolumefactor:
+      case:
+        img[src="images/freeleech.gif"]: 0
+        "*": 1
+    uploadvolumefactor:
+      text: 1
+    minimumseedtime:
+      # 5 days (as seconds = 5 x 24 x 60 x 60)
+      text: 432000
+#  xbtitFM v6.0.00

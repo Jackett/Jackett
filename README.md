@@ -284,6 +284,7 @@ Prior versions of Jackett are no longer supported.
  * Back-ups
  * BakaBT
  * baoziPT
+ * BEATS
  * Beload
  * Best-Core
  * BeyondHD (BHD)
