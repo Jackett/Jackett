@@ -47,6 +47,10 @@ search:
       response:
         type: xml
 
+  headers:
+    # a browser User-Agent gets a Cloudflare challenge
+    User-Agent: ["Jackett"]
+
   inputs:
     t: "{{ if .Keywords }}{{ .Query.Type }}{{ else }}search{{ end }}"
     q: "{{ .Keywords }}"
