@@ -681,6 +681,7 @@ Prior versions of Jackett are no longer supported.
  * XWTorrents (XWT)
  * YemaPT (野马) [![(invite needed)][inviteneeded]](#)
  * YggReborn
+ * YoruYuki
  * YUSCENE
  * Zappateers
  * Zenith [![(invite needed)][inviteneeded]](#)
