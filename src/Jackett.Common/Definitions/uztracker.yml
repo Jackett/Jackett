@@ -492,8 +492,8 @@ search:
     allw: 0
 
   keywordsfilters:
-    - name: diacritics
-      args: replace
+#    - name: diacritics # 17404 same as 8686
+#      args: replace
     - name: re_replace # S01 to сезон 1
       args: ["(?i)\\bS0*(\\d+)\\b", "сезон $1"]
     - name: re_replace # E02 to сери 1
