@@ -358,7 +358,6 @@ namespace Jackett.Updater
                 "Definitions/cartoonchaos.yml",
                 "Definitions/casatorrent.yml", // renamed to teamctgame
                 "Definitions/casstudiotv.yml",
-                "Definitions/cathoderaytube.yml",
                 "Definitions/ccfbits.yml",
                 "Definitions/cdfile.yml",
                 "Definitions/centraltorrent.yml",
