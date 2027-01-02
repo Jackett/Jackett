@@ -98,7 +98,7 @@ login:
     cookie: "{{ .Config.cookie }}"
   test:
     path: /
-    selector: form[action="account-logout.php"]
+    selector: a[href="account-settings.php"]
 
 search:
   headers:
