@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using Jackett.Common.Extensions;
 using Jackett.Common.Models;
 using Jackett.Common.Models.IndexerConfig.Bespoke;
@@ -49,10 +49,11 @@ namespace Jackett.Common.Indexers.Definitions
         {
             var caps = new TorznabCapabilities
             {
-                TvSearchParams = new List<TvSearchParam> { TvSearchParam.Q, TvSearchParam.Season, TvSearchParam.Ep }
+                TvSearchParams = new List<TvSearchParam> { TvSearchParam.Q, TvSearchParam.Season, TvSearchParam.Ep },
+                MovieSearchParams = new List<MovieSearchParam> { MovieSearchParam.Q }
             };
             caps.Categories.AddCategoryMapping("TV", TorznabCatType.TVAnime, "Аниме TV");
-            caps.Categories.AddCategoryMapping("MOVIE", TorznabCatType.TVAnime, "Аниме Фильмы");
+            caps.Categories.AddCategoryMapping("MOVIE", TorznabCatType.Movies, "Аниме Фильмы");
             caps.Categories.AddCategoryMapping("OVA", TorznabCatType.TVAnime, "Аниме OVA");
             caps.Categories.AddCategoryMapping("ONA", TorznabCatType.TVAnime, "Аниме ONA");
             caps.Categories.AddCategoryMapping("SPECIAL", TorznabCatType.TVAnime, "Аниме Спешл");
@@ -96,45 +97,43 @@ namespace Jackett.Common.Indexers.Definitions
 
         private async Task<IEnumerable<ReleaseInfo>> ReturnLastReleasesAsync(TorznabQuery query)
         {
-            var releases = new List<ReleaseInfo>();
-            var response = await RequestWithCookiesAsync($"{ApiBase}anime/torrents/rss?limit={(query.IsTest || !IsConfigured ? 1 : DefaultRssLimit)}");
-            var doc = XDocument.Parse(response.ContentString);
-            var torrentIds = doc.Descendants("torrentId")
-                                .Select(x => x.Value)
-                                .ToList();
-
-            foreach (var releaseId in torrentIds)
-            {
-                var url = $"{ApiBase}anime/torrents/{releaseId}";
-                try
-                {
-                    var torrentsResponse = await RequestWithCookiesAsync(url);
-                    releases.AddRange(MapToReleaseInfo(torrentsResponse));
-                }
-                catch (Exception ex)
-                {
-                    logger.Error(ex, "Anilibria: Failed to load url [{0}]: {1}", url, ex.Message);
-                }
-            }
-
-            return releases;
+            var limit = query.IsTest || !IsConfigured ? 1 : DefaultRssLimit;
+            var response = await RequestWithCookiesAsync($"{ApiBase}anime/torrents?limit={limit}");
+            return MapToReleaseInfo(response, query);
         }
 
         private async Task<IEnumerable<ReleaseInfo>> SearchReleasesAsync(TorznabQuery query)
         {
-            var searchQuery = Uri.EscapeDataString(query.GetQueryString());
+            var queryString = query.GetQueryString();
+            var primaryQuery = string.IsNullOrWhiteSpace(query.SearchTerm) ? queryString : query.SearchTerm.Trim();
+            var fallbackQuery = query.SanitizedSearchTerm.Trim();
             var releases = new List<ReleaseInfo>();
-            var searchResponse = await RequestWithCookiesAsync($"{ApiBase}app/search/releases?query={searchQuery}");
-            var searchResults = JsonConvert.DeserializeObject<IReadOnlyList<AnilibriaSearchResult>>(searchResponse.ContentString);
-            var releaseIds = searchResults.Where(r => r.Id.HasValue).Select(r => r.Id.Value).Distinct().ToList();
+            IReadOnlyList<AnilibriaSearchResult> searchResults = Array.Empty<AnilibriaSearchResult>();
+            var usedQuery = primaryQuery;
 
-            foreach (var releaseId in releaseIds)
+            foreach (var candidate in new[] { primaryQuery, fallbackQuery }
+                         .Where(c => !string.IsNullOrWhiteSpace(c))
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                var url = $"{ApiBase}anime/torrents/release/{releaseId}";
+                var searchResponse = await RequestWithCookiesAsync($"{ApiBase}app/search/releases?query={Uri.EscapeDataString(candidate)}");
+                searchResults = JsonConvert.DeserializeObject<IReadOnlyList<AnilibriaSearchResult>>(searchResponse.ContentString)
+                                ?? Array.Empty<AnilibriaSearchResult>();
+                usedQuery = candidate;
+                if (searchResults.Any(r => r?.Id.HasValue == true))
+                    break;
+            }
+
+            var releaseIds = FilterSearchReleaseIds(query, usedQuery, searchResults);
+
+            const int batchSize = 50;
+            for (var offset = 0; offset < releaseIds.Count; offset += batchSize)
+            {
+                var ids = string.Join(",", releaseIds.Skip(offset).Take(batchSize));
+                var url = $"{ApiBase}anime/releases/list?ids={ids}&include=torrents&limit={batchSize}";
                 try
                 {
                     var torrentsResponse = await RequestWithCookiesAsync(url);
-                    releases.AddRange(MapToReleaseInfo(torrentsResponse));
+                    releases.AddRange(MapToReleaseInfo(torrentsResponse, query));
                 }
                 catch (Exception ex)
                 {
@@ -145,137 +144,333 @@ namespace Jackett.Common.Indexers.Definitions
             return releases;
         }
 
-        private List<ReleaseInfo> MapToReleaseInfo(WebResult torrentsResponse)
+        private IReadOnlyList<long> FilterSearchReleaseIds(TorznabQuery torznabQuery, string query, IReadOnlyList<AnilibriaSearchResult> results)
+        {
+            var valid = results.Where(r => r?.Id.HasValue == true).ToList();
+            if (torznabQuery != null && torznabQuery.Categories.Length > 0)
+            {
+                var allowedCategories = TorznabCaps.Categories.ExpandTorznabQueryCategories(torznabQuery);
+                valid = valid
+                    .Where(r => GetCategory(r.Type?.Value).Any(allowedCategories.Contains))
+                    .ToList();
+            }
+
+            var tokens = Tokenize(query).Distinct().ToList();
+            if (tokens.Count >= 2)
+            {
+                var matching = valid
+                    .Where(r => MatchesAllTokens(r, tokens))
+                    .Select(r => r.Id.Value)
+                    .Distinct()
+                    .ToList();
+                if (matching.Count > 0)
+                    return matching;
+            }
+
+            return valid.Select(r => r.Id.Value).Distinct().ToList();
+        }
+
+        private static IEnumerable<string> Tokenize(string text) =>
+            Regex.Matches(text ?? string.Empty, @"[\p{L}\p{N}]+")
+                .Cast<Match>()
+                .Select(m => m.Value.ToLowerInvariant().Replace('ё', 'е'))
+                .Where(t => t.Length > 1 || char.IsDigit(t[0]));
+
+        private static bool MatchesAllTokens(AnilibriaSearchResult result, IReadOnlyCollection<string> tokens)
+        {
+            var text = string.Join(" ", new[]
+            {
+                result.Name?.Main,
+                result.Name?.English,
+                result.Name?.Alternative,
+                result.Alias
+            }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            var words = Tokenize(text).ToHashSet();
+            return tokens.All(words.Contains);
+        }
+
+        private List<ReleaseInfo> MapToReleaseInfo(WebResult torrentsResponse, TorznabQuery query = null)
         {
             var releases = new List<ReleaseInfo>();
-            var token = JToken.Parse(torrentsResponse.ContentString);
-            IReadOnlyList<AnilibriaTorrent> torrents;
+            if (string.IsNullOrWhiteSpace(torrentsResponse?.ContentString))
+                return releases;
 
-            switch (token.Type)
+            var token = JToken.Parse(torrentsResponse.ContentString);
+            if (token == null || token.Type == JTokenType.Null)
+                return releases;
+
+            IReadOnlyList<AnilibriaTorrent> torrents;
+            if (token is JObject rootObject && rootObject["data"] is JArray dataArray)
             {
-                case JTokenType.Array:
-                    torrents = token.ToObject<IReadOnlyList<AnilibriaTorrent>>();
-                    break;
-                case JTokenType.Object:
+                var releaseWrappers = dataArray.OfType<JObject>()
+                    .Where(item => item["torrents"] is JArray)
+                    .ToList();
+                if (releaseWrappers.Count > 0)
+                {
+                    var flattened = new JArray();
+                    foreach (var wrapper in releaseWrappers)
                     {
-                        var singleTorrent = token.ToObject<AnilibriaTorrent>();
-                        torrents = new List<AnilibriaTorrent> { singleTorrent };
-                        break;
+                        foreach (var torrentToken in wrapper["torrents"])
+                            flattened.Add(torrentToken);
                     }
-                default:
-                    throw new ArgumentOutOfRangeException();
+                    torrents = flattened.ToObject<IReadOnlyList<AnilibriaTorrent>>();
+                }
+                else
+                {
+                    torrents = dataArray.ToObject<IReadOnlyList<AnilibriaTorrent>>();
+                }
             }
+            else
+            {
+                switch (token.Type)
+                {
+                    case JTokenType.Array:
+                        torrents = token.ToObject<IReadOnlyList<AnilibriaTorrent>>();
+                        break;
+                    case JTokenType.Object:
+                        {
+                            var singleTorrent = token.ToObject<AnilibriaTorrent>();
+                            torrents = new List<AnilibriaTorrent> { singleTorrent };
+                            break;
+                        }
+                    default:
+                        return releases;
+                }
+            }
+
+            if (torrents == null)
+                return releases;
 
             releases.AddRange(
                 from torrent in torrents
-                let category = torrent.Release.Type.Value
-                let title = (ConfigData.EnglishTitleOnly.Value) ? $"{torrent.Release.Name.English} {GetFormatLabel(torrent.Label)}" : $"{torrent.Release.Name.Main} / {GetFormatLabel(torrent.Label)}"
+                where torrent?.Release?.Name != null
+                      && torrent.Hash.IsNotNullOrWhiteSpace()
+                      && MatchesSeasonEpisode(torrent, query)
+                let category = torrent.Release.Type?.Value
+                let mainTitle = WebUtility.HtmlDecode(torrent.Release.Name.Main ?? string.Empty).Trim()
+                let englishTitle = WebUtility.HtmlDecode(torrent.Release.Name.English ?? torrent.Release.Name.Main ?? string.Empty).Trim()
+                let formatLabel = GetFormatLabel(WebUtility.HtmlDecode(torrent.Label ?? string.Empty).Trim(), category)
+                let title = BuildTitle(mainTitle, englishTitle, formatLabel)
+                let publishDate = torrent.UpdateAt ?? torrent.CreatedAt ?? default
                 select new ReleaseInfo
                 {
-                    Guid = GetGuidLink(torrent.Release.Alias, torrent.Hash),
+                    Guid = GetGuidLink(torrent.Hash),
                     Link = GetDownloadLink(torrent.Hash),
                     Details = GetReleaseLink(torrent.Release.Alias),
                     Title = title,
-                    Category = MapTrackerCatToNewznab(category.IsNotNullOrWhiteSpace() ? category : "TV"),
+                    Category = GetCategory(category),
                     Year = torrent.Release.Year,
                     InfoHash = torrent.Hash,
                     Size = torrent.Size,
                     Seeders = torrent.Seeders,
-                    Peers = torrent.Seeders + torrent.Leechers,
+                    Peers = (torrent.Seeders ?? 0) + (torrent.Leechers ?? 0),
                     Grabs = torrent.Grabs,
-                    PublishDate = torrent.UpdateAt,
+                    PublishDate = publishDate,
                     DownloadVolumeFactor = 0,
                     UploadVolumeFactor = 1,
-                    Poster = GetPosterLink(torrent.Release.Poster.Original),
+                    Poster = GetPosterLink(torrent.Release.Poster?.Original),
                 });
 
             return releases;
         }
 
-        private string GetFormatLabel(string label)
+        private static bool MatchesSeasonEpisode(AnilibriaTorrent torrent, TorznabQuery query)
         {
-            var (season, episodes) = ParseSeasonEpisodes(label);
-            return label =
-                $"{(ConfigData.AddSeasonToTitle.Value ? season : string.Empty)}{episodes} {label} {(ConfigData.AddRussianToTitle.Value ? " RUS" : string.Empty)}";
+            if (query == null || !query.IsTVSearch || (query.Season is not > 0 && string.IsNullOrWhiteSpace(query.Episode)))
+                return true;
+
+            if (string.Equals(torrent.Release.Type?.Value, "MOVIE", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var (parsedSeason, parsedEpisodes) = ParseSeasonEpisodes(torrent.Label ?? string.Empty);
+            if (string.IsNullOrEmpty(parsedEpisodes))
+                return false;
+
+            if (query.Season is > 0)
+            {
+                if (!int.TryParse(parsedSeason.TrimStart('S'), out var releaseSeason) || releaseSeason != query.Season.Value)
+                    return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(query.Episode))
+                return true;
+
+            if (!int.TryParse(query.Episode.Trim(), out var requestedEpisode))
+                return true;
+
+            var episodeMatch = Regex.Match(parsedEpisodes, @"^E(?<start>\d+)(?:-E(?<end>\d+))?$");
+            if (!episodeMatch.Success || !int.TryParse(episodeMatch.Groups["start"].Value, out var start))
+                return false;
+
+            var end = episodeMatch.Groups["end"].Success
+                      && int.TryParse(episodeMatch.Groups["end"].Value, out var parsedEnd)
+                ? parsedEnd
+                : start;
+
+            return requestedEpisode >= start && requestedEpisode <= end;
         }
 
-        private Uri GetGuidLink(string alias, string hash) => new($"{SiteLink}anime/releases/release/{alias}/{hash}");
+        private ICollection<int> GetCategory(string category)
+        {
+            var mapped = category.IsNotNullOrWhiteSpace() ? MapTrackerCatToNewznab(category) : null;
+            return mapped is { Count: > 0 } ? mapped : MapTrackerCatToNewznab("TV");
+        }
 
-        private Uri GetReleaseLink(string alias) => new($"{SiteLink}anime/releases/release/{alias}");
+        private string BuildTitle(string mainTitle, string englishTitle, string formatLabel)
+        {
+            if (string.IsNullOrWhiteSpace(formatLabel))
+                return ConfigData.EnglishTitleOnly.Value ? englishTitle : mainTitle;
 
-        private Uri GetPosterLink(string posterSrc) => new($"{SiteLink}{posterSrc.TrimStart('/')}");
+            return ConfigData.EnglishTitleOnly.Value ? formatLabel : $"{mainTitle} / {formatLabel}";
+        }
+
+        private string GetFormatLabel(string label, string releaseType)
+        {
+            var suffix = ConfigData.AddRussianToTitle.Value ? " RUS" : string.Empty;
+            if (string.Equals(releaseType, "MOVIE", StringComparison.OrdinalIgnoreCase))
+                return $"{label}{suffix}";
+
+            var (season, episodes) = ParseSeasonEpisodes(label);
+            if (string.IsNullOrEmpty(episodes))
+                return $"{label}{suffix}";
+
+            var prefix = $"{(ConfigData.AddSeasonToTitle.Value ? season : string.Empty)}{episodes}";
+            return $"{prefix} {label}{suffix}";
+        }
+
+        private Uri GetGuidLink(string hash) => new($"{ApiBase}anime/torrents/{hash}");
+
+        private Uri GetReleaseLink(string alias) => new($"{SiteLink}anime/releases/release/{alias ?? string.Empty}");
+
+        private Uri GetPosterLink(string posterSrc) =>
+            string.IsNullOrWhiteSpace(posterSrc) ? null : new Uri(new Uri(SiteLink), posterSrc);
 
         private Uri GetDownloadLink(string hash) => new($"{ApiBase}anime/torrents/{hash}/file");
 
         public static (string season, string episodes) ParseSeasonEpisodes(string title)
         {
-            var firstBracket = title.IndexOf('[');
-            var lastBracket = title.LastIndexOf(']');
-            var seasonPart = firstBracket >= 0 ? title.Substring(0, firstBracket) : title;
-            var episodesPart = (lastBracket > firstBracket && firstBracket >= 0)
-                ? title.Substring(title.LastIndexOf('[') + 1, lastBracket - title.LastIndexOf('[') - 1)
-                : "";
+            title ??= string.Empty;
+            string seasonPart;
+            string episodesPart;
+            const string marker = " - AniLiberty.TOP";
+            var markerIndex = title.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (markerIndex >= 0)
+            {
+                seasonPart = title.Substring(0, markerIndex);
+                episodesPart = GetLastBracketContent(title.Substring(markerIndex + marker.Length));
+            }
+            else
+            {
+                var firstBracket = title.IndexOf('[');
+                seasonPart = firstBracket >= 0 ? title.Substring(0, firstBracket) : title;
+                episodesPart = firstBracket >= 0 ? GetLastBracketContent(title) : string.Empty;
+            }
+
+            seasonPart = Regex.Replace(seasonPart, @"\s*-\s*AniLiberty\.TOP\s*$", "", RegexOptions.IgnoreCase);
             seasonPart = Regex.Replace(seasonPart, @"\(\d{4}\)", "");
-            seasonPart = Regex.Replace(seasonPart, @"\b\d{4}\b$", "");
-            var hasPartNumber = Regex.IsMatch(seasonPart, @"\bPart\s+\d+\b", RegexOptions.IgnoreCase);
-            var seasonMatch = Regex.Match(seasonPart,
-                @"\b(?:Season|S|Series)\s*(?<season_number>\d+)|\b(?<season_number>\d+)(?:st|nd|rd|th)?\s*Season\b|\b(?<roman_number>M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3}))\b|\b(?<season_number>\d+)\b",
+            seasonPart = Regex.Replace(seasonPart, @"\b\d{4}\b$", "").Trim();
+
+            return (ParseSeason(seasonPart), ParseEpisodes(episodesPart));
+        }
+
+        private static string GetLastBracketContent(string text)
+        {
+            var lastClose = text.LastIndexOf(']');
+            if (lastClose < 0)
+                return string.Empty;
+            var lastOpen = text.LastIndexOf('[', lastClose);
+            return lastOpen >= 0 && lastClose > lastOpen
+                ? text.Substring(lastOpen + 1, lastClose - lastOpen - 1)
+                : string.Empty;
+        }
+
+        private static string ParseSeason(string title)
+        {
+            var seasonNumber = 0;
+            var match = Regex.Match(title,
+                @"\b(?:Season|Series|Сезон)\s*(?<number>\d+)\b|\b(?<number>\d+)\s*сезон\b|\bS(?<number>\d+)\b",
                 RegexOptions.IgnoreCase);
-            var season = "S01";
+            if (!match.Success)
+                match = Regex.Match(title, @"\b(?<number>\d+)(?:st|nd|rd|th)\b", RegexOptions.IgnoreCase);
 
-            if (seasonMatch.Success && !hasPartNumber)
+            if (match.Success && int.TryParse(match.Groups["number"].Value, out var parsed))
+                seasonNumber = parsed;
+
+            if (seasonNumber == 0)
             {
-                if (seasonMatch.Groups["season_number"].Success
-                    && !string.IsNullOrWhiteSpace(seasonMatch.Groups["season_number"].Value)
-                    && int.TryParse(seasonMatch.Groups["season_number"].Value, out var seasonNumber))
+                var wordMatch = Regex.Match(title,
+                    @"\b(First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth)\s+Season\b",
+                    RegexOptions.IgnoreCase);
+                if (wordMatch.Success)
                 {
-                    season = $"S{seasonNumber:D2}";
-                }
-                else if (seasonMatch.Groups["roman_number"].Success && !string.IsNullOrWhiteSpace(seasonMatch.Groups["roman_number"].Value))
-                {
-                    season = $"S{RomanToArabic(seasonMatch.Groups[3].Value):D2}";
+                    var words = new[] { "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth" };
+                    seasonNumber = Array.FindIndex(words, w => w.Equals(wordMatch.Groups[1].Value, StringComparison.OrdinalIgnoreCase)) + 1;
                 }
             }
 
-            var episodes = string.Empty;
-            var epMatch = Regex.Match(episodesPart, @"(\d+)(?:[-–—](\d+))?");
-
-            if (epMatch.Success && int.TryParse(epMatch.Groups[1].Value, out var episodeStartNumber))
+            if (seasonNumber == 0)
             {
-                if (epMatch.Groups[2].Success)
+                var romanMatch = Regex.Match(title,
+                    @"(?-i:(?=[IVXLCDM]+\b)\b(?<roman>M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))\b)");
+                if (romanMatch.Success)
                 {
-                    episodes = $"E{episodeStartNumber:D2}-E{int.Parse(epMatch.Groups[2].Value):D2}";
-                }
-                else
-                {
-                    episodes = $"E{episodeStartNumber:D2}";
+                    var romanNumber = RomanToArabic(romanMatch.Groups["roman"].Value);
+                    if (romanNumber > 0 && romanNumber <= 20)
+                        seasonNumber = romanNumber;
                 }
             }
 
-            return (season, episodes);
+            if (seasonNumber == 0
+                && !Regex.IsMatch(title, @"\b(?:Part|Часть)\s+\d+\b", RegexOptions.IgnoreCase))
+            {
+                var trailingMatch = Regex.Match(title, @"\b(?<number>\d+)\s*$");
+                if (trailingMatch.Success
+                    && int.TryParse(trailingMatch.Groups["number"].Value, out var trailing)
+                    && trailing > 1 && trailing <= 20)
+                    seasonNumber = trailing;
+            }
+
+            return seasonNumber > 0 ? $"S{seasonNumber:D2}" : "S01";
+        }
+
+        private static string ParseEpisodes(string episodesPart)
+        {
+            var epMatch = Regex.Match(episodesPart.Trim(),
+                @"^(?:(?:SP|OVA|Спешл|Special)[\s(]*)?(?<start>\d+)(?:\s*[-‐‑‒–—―]\s*(?<end>\d+))?\)?$",
+                RegexOptions.IgnoreCase);
+            if (!epMatch.Success || !int.TryParse(epMatch.Groups["start"].Value, out var start))
+                return string.Empty;
+
+            if (epMatch.Groups["end"].Success
+                && int.TryParse(epMatch.Groups["end"].Value, out var end)
+                && end != start)
+                return $"E{start:D2}-E{end:D2}";
+
+            return $"E{start:D2}";
         }
 
         private static int RomanToArabic(string roman)
         {
-            roman = roman.ToUpperInvariant();
-
-            var values = new[] { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };
-            var numerals = new[] { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" };
-            var result = 0;
-            var i = 0;
-            while (roman.Length > 0)
+            var values = new Dictionary<char, int>
             {
-                if (roman.StartsWith(numerals[i]))
-                {
-                    result += values[i];
-                    roman = roman.Substring(numerals[i].Length);
-                }
+                ['I'] = 1,
+                ['V'] = 5,
+                ['X'] = 10,
+                ['L'] = 50,
+                ['C'] = 100,
+                ['D'] = 500,
+                ['M'] = 1000
+            };
+            var result = 0;
+            roman = roman.ToUpperInvariant();
+            for (var i = 0; i < roman.Length; i++)
+            {
+                var value = values[roman[i]];
+                if (i + 1 < roman.Length && values[roman[i + 1]] > value)
+                    result -= value;
                 else
-                {
-                    i++;
-                }
+                    result += value;
             }
-
             return result;
         }
     }
@@ -283,6 +478,9 @@ namespace Jackett.Common.Indexers.Definitions
     public sealed class AnilibriaSearchResult
     {
         public long? Id { get; set; }
+        public AnilibriaTorrentReleaseType Type { get; set; }
+        public AnilibriaTorrentReleaseName Name { get; set; }
+        public string Alias { get; set; }
     }
 
     public sealed class AnilibriaTorrent
@@ -290,23 +488,23 @@ namespace Jackett.Common.Indexers.Definitions
         public AnilibriaTorrentRelease Release { get; set; }
         public string Label { get; set; }
         public string Hash { get; set; }
-        public long Size { get; set; }
-        public long Seeders { get; set; }
-        public long Leechers { get; set; }
+        public long? Size { get; set; }
+        public long? Seeders { get; set; }
+        public long? Leechers { get; set; }
 
         [JsonProperty("completed_times")]
-        public long Grabs { get; set; }
+        public long? Grabs { get; set; }
 
         [JsonProperty("created_at")]
-        public DateTime CreatedAt { get; set; }
+        public DateTime? CreatedAt { get; set; }
 
         [JsonProperty("updated_at")]
-        public DateTime UpdateAt { get; set; }
+        public DateTime? UpdateAt { get; set; }
     }
 
     public sealed class AnilibriaTorrentRelease
     {
-        public long Id { get; set; }
+        public long? Id { get; set; }
         public AnilibriaTorrentReleaseType Type { get; set; }
         public AnilibriaTorrentReleaseName Name { get; set; }
         public string Alias { get; set; }
@@ -323,6 +521,7 @@ namespace Jackett.Common.Indexers.Definitions
     {
         public string Main { get; set; }
         public string English { get; set; }
+        public string Alternative { get; set; }
     }
 
     public sealed class AnilibriaTorrentReleasePoster
