@@ -14,6 +14,7 @@ caps:
     - {id: 18, cat: Other, desc: "Эксклюзивы"}
     - {id: 17, cat: Other/Misc, desc: "VIP"}
     - {id: 25, cat: Other, desc: "OnLine"}
+    - {id: 27, cat: Movies/SD, desc: "Экранки"}
     - {id: 9, cat: TV/Documentary, desc: "Документация"}
     - {id: 10, cat: Audio, desc: "Музыка"}
     - {id: 11, cat: TV, desc: "Сериалы"}
