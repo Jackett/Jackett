@@ -15,7 +15,7 @@ legacylinks:
 caps:
   categorymappings:
     # forum
-    - {id: 48, cat: Other, desc: "Форум Региональные встречи"}
+    - {id: 48, cat: Other, desc: "Региональные встречи"}
     # forum tracker
     - {id: 925, cat: Other, desc: "Форум-Трекер: Клубные таланты Авторские релизы"}
     - {id: 872, cat: Other, desc: "Форум-Трекер: Клубные таланты Архив"}
@@ -130,7 +130,7 @@ caps:
     - {id: 909, cat: Movies, desc: " |- Старые Отечественные Фильмы (HD, FHD, UHD)"}
     - {id: 910, cat: Movies, desc: " |- Старые Зарубежные Фильмы (SD)"}
     - {id: 911, cat: Movies, desc: " |- Старые Зарубежные Фильмы (DVD)"}
-    - {id: 912, cat: Movies, desc: " |- Старые Зарубежные Фильмы (HD, FHD, UHD, 3D)"}
+    - {id: 912, cat: Movies, desc: " |- Старые Зарубежные Фильмы (HD, FHD, 3D)"}
     - {id: 1382, cat: Movies, desc: " |- Старые Зарубежные Фильмы (UHD)"}
     - {id: 220, cat: Movies, desc: "Отечественное кино"}
     - {id: 221, cat: Movies, desc: " |- Отечественные Фильмы (SD)"}
@@ -166,9 +166,15 @@ caps:
     - {id: 264, cat: Movies, desc: "Остальное"}
     - {id: 265, cat: Movies, desc: " |- Звуковые дорожки и субтитры"}
     - {id: 272, cat: Movies, desc: " |- Игровое видео"}
-    - {id: 1262, cat: Movies, desc: " |- hand made * video"}
+    - {id: 1262, cat: Movies, desc: " |- handmade * кино"}
     - {id: 266, cat: Movies, desc: " |- Трейлеры"}
     - {id: 1294, cat: Movies, desc: " |- Фильмы с Рекламой"}
+    - {id: 1376, cat: Movies, desc: "Фильмы DC Comics (SD)"}
+    - {id: 1377, cat: Movies, desc: "Фильмы DC Comics (HD, FHD)"}
+    - {id: 1378, cat: Movies, desc: "Фильмы DC Comics (UHD)"}
+    - {id: 1379, cat: Movies, desc: "Фильмы Marvel Comics (SD)"}
+    - {id: 1380, cat: Movies, desc: "Фильмы Marvel Comics (HD, FHD, 3D)"}
+    - {id: 1381, cat: Movies, desc: "Фильмы Marvel Comics (UHD)"}
     # TV
     - {id: 1219, cat: TV, desc: "Классика сериалов и многосерийное кино до 90-х"}
     - {id: 1221, cat: TV, desc: " |- Отечественная классика сериалов и старое многосерийное..."}
@@ -185,7 +191,7 @@ caps:
     - {id: 776, cat: TV, desc: " |- Звездные врата / Stargate"}
     - {id: 785, cat: TV, desc: " |- Звездный Крейсер Галактика / BattleStar Galactica;..."}
     - {id: 775, cat: TV, desc: " |- Звездный путь / Star Trek; Орвилл / The Orville"}
-    - {id: 1265, cat: TV, desc: " |- Игра престолов / Game of Thrones"}
+    - {id: 1265, cat: TV, desc: " |- Игра престолов / Game of Thrones (сериалы по франшизе)"}
     - {id: 1242, cat: TV, desc: " |- Касл / Castle"}
     - {id: 1140, cat: TV, desc: " |- Кости / Bones"}
     - {id: 782, cat: TV, desc: " |- Менталист / The Mentalist; Теория Лжи / Lie To Me"}
@@ -204,7 +210,7 @@ caps:
     - {id: 770, cat: TV, desc: " |- Латиноамериканские сериалы"}
     - {id: 1320, cat: TV, desc: " |- Турецкие сериалы"}
     - {id: 780, cat: TV, desc: " |- Сериалы без русского перевода (украинская озвучка)"}
-    - {id: 781, cat: TV, desc: " |- Сериалы без перевода"}
+    - {id: 781, cat: TV, desc: " |- Сериалы без озвученного перевода"}
     - {id: 1322, cat: TV, desc: " |- Сериалы с рекламой"}
     - {id: 769, cat: TV, desc: "Отечественные сериалы"}
     - {id: 799, cat: TV, desc: " |- Бандитский Петербург"}
@@ -254,9 +260,9 @@ caps:
     - {id: 1295, cat: TV, desc: " |- Общественно-политические и пропагандистские ток-шоу"}
     - {id: 614, cat: TV, desc: " |- Религии и культы (Док/TV)"}
     - {id: 603, cat: TV, desc: "Спорт и активный отдых"}
-    - {id: 1308, cat: TV, desc: " |- Хоккей. Чемпионат мира"}
-    - {id: 1309, cat: TV, desc: " |- Футбол. Чемпионат Европы"}
-    - {id: 1206, cat: TV, desc: " |- Футбол. Чемпионат Мира"}
+    - {id: 1308, cat: TV, desc: " |- Хоккей. Чемпионаты мира"}
+    - {id: 1309, cat: TV, desc: " |- Футбол. Чемпионаты Европы"}
+    - {id: 1206, cat: TV, desc: " |- Футбол. Чемпионаты мира"}
     - {id: 1194, cat: TV, desc: " |- Летние Олимпийские игры и Паралимпийские игры"}
     - {id: 1062, cat: TV, desc: " |- Зимние Олимпийские игры и Паралимпийские игры"}
     - {id: 974, cat: TV, desc: " |- Футбол"}
@@ -309,7 +315,7 @@ caps:
     - {id: 557, cat: Books, desc: " |- Гуманитарные науки и искусство"}
     - {id: 442, cat: Books, desc: " |- Точные и естественные науки"}
     - {id: 441, cat: Books, desc: " |- Техническая литература"}
-    - {id: 875, cat: Books, desc: " |- Военно-историческая литература"}
+    - {id: 875, cat: Books, desc: " |- Военная литература"}
     - {id: 1176, cat: Books, desc: " |- Историческая литература"}
     - {id: 444, cat: Books, desc: " |- Научно-популярная литература"}
     - {id: 443, cat: Books, desc: " |- Здоровье и медицина"}
@@ -322,13 +328,13 @@ caps:
     - {id: 818, cat: Books, desc: " |- 3D графика"}
     - {id: 434, cat: Books, desc: "Художественная литература"}
     - {id: 1349, cat: Books, desc: " |- Библиотеки"}
-    - {id: 957, cat: Books, desc: " |- Многоавторские сборники и Библиотеки"}
+    - {id: 957, cat: Books, desc: " |- Многоавторские серии и сборники"}
     - {id: 931, cat: Books, desc: " |- Собрания книг русскоязычных авторов"}
     - {id: 1152, cat: Books, desc: " |- Собрания книг иностранных авторов"}
     - {id: 455, cat: Books, desc: " |- Сатира, Юмор"}
     - {id: 453, cat: Books, desc: " |- Боевики, Детективы, Триллеры"}
     - {id: 1063, cat: Books, desc: " |- Приключенческая проза "}
-    - {id: 452, cat: Books, desc: " |- Историческая проза, Мифы и Легенды"}
+    - {id: 452, cat: Books, desc: " |- Историческая проза, Мифы и Легенды, Фольклор"}
     - {id: 451, cat: Books, desc: " |- Фантастика, Фэнтези"}
     - {id: 449, cat: Books, desc: " |- Современная поэзия и проза"}
     - {id: 1153, cat: Books, desc: " |- Классическая поэзия и проза"}
@@ -353,7 +359,7 @@ caps:
     - {id: 459, cat: Audio/Audiobook, desc: " |- Популярная психология и саморазвитие (аудиоматериалы)"}
     - {id: 460, cat: Audio/Audiobook, desc: " |- Медитации (аудиоматериалы)"}
     - {id: 461, cat: Audio/Audiobook, desc: " |- Религия (аудиоматериалы)"}
-    - {id: 462, cat: Audio/Audiobook, desc: " |- Прочие аудиоматериалы"}
+    - {id: 462, cat: Audio/Audiobook, desc: " |- Прочие обучающие аудиоматериалы"}
     - {id: 437, cat: Books, desc: "Обучающие видеоматериалы"}
     - {id: 466, cat: TV, desc: " |- Бизнес и Менеджмент (видеокурсы)"}
     - {id: 1319, cat: TV, desc: " |- Иностранные языки (видеокурсы)"}
@@ -408,9 +414,9 @@ caps:
     - {id: 680, cat: Audio, desc: " |- DVD-Audio"}
     - {id: 1149, cat: Audio, desc: " |- SACD-R"}
     - {id: 429, cat: Audio, desc: " |- DTS-Audio"}
-    - {id: 681, cat: Audio, desc: " |- Vinyl-Rip и Hand-Made"}
+    - {id: 681, cat: Audio, desc: " |- Vinyl-Rip и Handmade"}
     - {id: 330, cat: Audio, desc: "Классика"}
-    - {id: 1256, cat: Audio, desc: " |- Классика (HD Audio)"}
+    - {id: 1256, cat: Audio, desc: " |- Классика (Hi-Res)"}
     - {id: 1285, cat: Audio/Lossless, desc: " |- Полные собрания сочинений (Lossless)"}
     - {id: 370, cat: Audio, desc: " |- Полные собрания сочинений"}
     - {id: 1260, cat: Audio/Lossless, desc: " |- Вокал (Lossless)"}
@@ -674,18 +680,17 @@ caps:
     - {id: 1102, cat: Other, desc: "Материалы для мультимедиа и дизайна"}
     - {id: 1070, cat: Other, desc: " |- Digital Juice"}
     - {id: 534, cat: Other, desc: " |- Звуковые библиотеки"}
-    - {id: 676, cat: Other, desc: " |- Пресеты"}
+    - {id: 676, cat: Other, desc: "Пресеты"}
     - {id: 1077, cat: Other, desc: " |- Дополнения"}
     - {id: 267, cat: Other, desc: " |- Футажи"}
     - {id: 1071, cat: Other, desc: " |- 3D модели и материалы"}
     - {id: 1134, cat: Other, desc: " |- Web-дизайн и шаблоны сайтов"}
-    - {id: 1107, cat: Other, desc: " |- Текстуры и Фоны"}
+    - {id: 1107, cat: Other, desc: " |- Текстуры, фоны, оверлеи и паттерны"}
     - {id: 1075, cat: Other, desc: " |- Шрифты"}
     - {id: 1105, cat: Other, desc: " |- Шаблоны и Рамки"}
-    - {id: 676, cat: Other, desc: " |- Костюмы"}
-    - {id: 1072, cat: Other, desc: " |- Растровый клипарт (фото)"}
-    - {id: 166, cat: Other, desc: " |- Растровый клипарт (элементы)"}
-    - {id: 1078, cat: Other, desc: " |- Растровый клипарт (иллюстрации)"}
+    - {id: 1072, cat: Other, desc: " |- Стоковые изображения"}
+    - {id: 166, cat: Other, desc: " |- Элементы (клипарт)"}
+    - {id: 1078, cat: Other, desc: " |- Иллюстрации (клипарт)"}
     - {id: 1074, cat: Other, desc: " |- Векторный клипарт"}
     - {id: 1076, cat: Other, desc: " |- Сборники"}
     - {id: 1266, cat: Other, desc: "Проекты"}
@@ -697,7 +702,7 @@ caps:
     - {id: 1271, cat: Other, desc: " |- Спортивные (проекты)"}
     - {id: 1272, cat: Other, desc: " |- Логотипы (проекты)"}
     - {id: 1273, cat: Other, desc: " |- Слайдшоу (проекты)"}
-    - {id: 1274, cat: Other, desc: " |- Титры (проекты)"}
+    - {id: 1274, cat: Other, desc: " |- Титры и текст (проекты)"}
     - {id: 1275, cat: Other, desc: " |- Элементы (проекты)"}
     - {id: 1372, cat: Other, desc: " |- Переходы, фоны и оверлеи (проекты)"}
     - {id: 1276, cat: Other, desc: " |- Разное (проекты)"}
@@ -706,7 +711,7 @@ caps:
     - {id: 1113, cat: Other, desc: " |- Современное изобразительное искусство"}
     - {id: 1115, cat: Other, desc: " |- Книжная иллюстрация"}
     - {id: 1129, cat: Other, desc: " |- Современная фотография"}
-    - {id: 1111, cat: Other, desc: " |- Иконки и аватарки"}
+    - {id: 1111, cat: Other, desc: " |- Иконки"}
     - {id: 1116, cat: Other, desc: " |- Картинки"}
     - {id: 808, cat: Other, desc: " |- Обои для рабочего стола"}
     - {id: 1139, cat: Other, desc: " |- Обои для рабочего стола (16+)"}
@@ -716,8 +721,8 @@ caps:
     - {id: 892, cat: Other, desc: " |- Архив Мультфильмов"}
     - {id: 91, cat: Other, desc: " |- Архив Видео. Кино, Театра"}
     - {id: 150, cat: Other, desc: " |- Архив неактуальных Экранок и любого видео с Рекламой"}
-    - {id: 668, cat: Other, desc: " |- Архив Классики кино и Старых фильмов до 90-х"}
-    - {id: 1143, cat: Other, desc: " |- Архив Музыкального Видео"}
+    - {id: 668, cat: Other, desc: " |- Архив Видео (Классики кино и Старых фильмов до 90-х)"}
+    - {id: 1143, cat: Other, desc: " |- Архив Видео (Музыкальное видео)"}
     - {id: 802, cat: Other, desc: " |- Архив Сериалов и Архив Старого многосерийного кино до 90-х"}
     - {id: 669, cat: Other, desc: " |- Архив Документалистики и TV"}
     - {id: 400, cat: Other, desc: " |- Архив Юмора"}
@@ -805,24 +810,28 @@ search:
     o: "{{ .Config.sort }}"
     s: "{{ .Config.type }}"
     tm: -1
+    shc: 0
     shf: 1
     sha: 1
+    shs: 0
+    shr: 0
+    sht: 0
     ta: -1
     sns: -1
-    sds: "{{ if .Config.freeleech }}1{{ else }}-1{{ end }}"
+    sds: -1
     nm: "{{ .Keywords }}"
     submit: "Поиск"
 
   keywordsfilters:
+    - name: re_replace # S01E02 to сезон 1 сери 2
+      args: ["(?i)\\bS0*(\\d+)E0*(\\d+)\\b", "сезон $1 сери $2"]
     - name: re_replace # S01 to сезон 1
       args: ["(?i)\\bS0*(\\d+)\\b", "сезон $1"]
     - name: re_replace # E02 to сери 1
       args: ["(?i)\\bE0*(\\d+)\\b", "сери $1"]
-    - name: re_replace # S01E02 to сезон 1 сери 2
-      args: ["(?i)\\bS0*(\\d+)E0*(\\d+)\\b", "сезон $1 сери $2"]
 
   rows:
-    selector: table.forumline.tablesorter > tbody > tr:has(a[href^="viewtopic.php?t="]):has(a[href^="download.php?id="])
+    selector: "{{ if .Config.freeleech }}table.forumline.tablesorter > tbody > tr:has(a[href^=\"viewtopic.php?t=\"]):has(a[href^=\"download.php?id=\"]):has(img[src$=\"/gold.gif\"]), table.forumline.tablesorter > tbody > tr:has(a[href^=\"viewtopic.php?t=\"]):has(a[href^=\"download.php?id=\"]):has(img[src$=\"/platinum.gif\"]), table.forumline.tablesorter > tbody > tr:has(a[href^=\"viewtopic.php?t=\"]):has(a[href^=\"download.php?id=\"]):has(img[src$=\"/freeleech.gif\"]){{ else }}table.forumline.tablesorter > tbody > tr:has(a[href^=\"viewtopic.php?t=\"]):has(a[href^=\"download.php?id=\"]){{ end }}"
 
   fields:
     category_id:
@@ -837,36 +846,50 @@ search:
       selector: a[href^="viewtopic.php?t="] > b
       filters:
         # normalize to SXXEYY format
+        - name: re_replace # [ТВ-2] to S2
+          args: ["(?i)\\[(?:ТВ|TV)[-‑\\s]*(\\d+)(?=[,\\]])", "[S$1"]
+        - name: re_replace # [1999, TV, 384-415] to [1999, TV, E384-415]
+          args: ["(?i)\\[(\\d{4}),\\s*(TV|ТВ),\\s*(\\d+-\\d+)\\]", "[$1, $2, E$3]"]
+        - name: re_replace # [2026, TV, 12 из 12] to [2026, TV, E1-12]
+          args: ["(?i)\\[(\\d{4}),\\s*(TV|ТВ),\\s*(\\d+)\\s*(?:из\\s*\\d+\\s*)?(?:эп\\.?)?\\]", "[$1, $2, E1-$3]"]
+        - name: re_replace # Все 6 Сезонов to S1-6
+          args: ["(?i)\\bВсе\\s+(\\d+)\\s+[CС]езон(?:а|ы|ов)?\\b", "S1-$1"]
+        - name: re_replace # сезон 3 из 16, серии 1-8, 10-22 из 22
+          args: ["(?i)[CС]езон(?:а|ы|ов)?[\\s:]*(\\d+(?:-\\d+)?)(?:\\s*из\\s*[\\w?]+)?\\s*,?\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?)[\\s:]*((?:\\d+(?:-\\d+)?)(?:\\s*\\([^)]*\\))?(?:\\s*,\\s*\\d+(?:-\\d+)?(?:\\s*\\([^)]*\\))?)*)\\s*из\\s*([\\w?]+)", "S$1E$2 of $3"]
         - name: re_replace
-          args: ["(?i)[CС]езоны?[\\s:]*(\\d+(?:-\\d+)?).+?(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))[\\s:]*(\\d+(?:-\\d+)?)\\s*из\\s*(\\w?)", "S$1E$2 of $3"]
+          args: ["(?i)[CС]езон(?:а|ы|ов)?[\\s:]*(\\d+(?:-\\d+)?).+?(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))[\\s:]*(\\d+(?:-\\d+)?)\\s*из\\s*([\\w?]+)", "S$1E$2 of $3"]
         - name: re_replace
-          args: ["(?i)(\\d+(?:-\\d+)?)\\s*[CС]езоны?.+?(\\d+(?:-\\d+)?)\\s*из\\s*(\\w?)(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))?", "S$1E$2 of $3"]
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s*[CС]езон(?:а|ы|ов)?.+?(\\d+(?:-\\d+)?)\\s*из\\s*([\\w?]+)(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))?", "S$1E$2 of $3"]
         - name: re_replace
-          args: ["(?i)(\\d+(?:-\\d+)?)\\s*[CС]езоны?.+?(\\d+(?:-\\d+)?)\\s*(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))\\s+из\\s*(\\w?)", "S$1E$2 of $3"]
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s*[CС]езон(?:а|ы|ов)?.+?(\\d+(?:-\\d+)?)\\s*(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))\\s+из\\s*([\\w?]+)", "S$1E$2 of $3"]
         - name: re_replace
-          args: ["(?i)[CС]езоны?[\\s:]*(\\d+(?:-\\d+)?).+?(\\d+(?:-\\d+)?)\\s*из\\s*(\\w?)(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))?", "S$1E$2 of $3"]
+          args: ["(?i)[CС]езон(?:а|ы|ов)?[\\s:]*(\\d+(?:-\\d+)?).+?(\\d+(?:-\\d+)?)\\s*из\\s*([\\w?]+)(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))?", "S$1E$2 of $3"]
         - name: re_replace
-          args: ["(?i)[CС]езоны?[\\s:]*(\\d+(?:-\\d+)?).+?(\\d+(?:-\\d+)?)\\s*(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))\\s+из\\s*(\\w?)", "S$1E$2 of $3"]
+          args: ["(?i)[CС]езон(?:а|ы|ов)?[\\s:]*(\\d+(?:-\\d+)?).+?(\\d+(?:-\\d+)?)\\s*(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))\\s+из\\s*([\\w?]+)", "S$1E$2 of $3"]
         - name: re_replace
-          args: ["(?i)[CС]езоны?[\\s:]*(\\d+(?:-\\d+)?).+?(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))[\\s:]*(\\d+(?:-\\d+)?)", "S$1E$2"]
+          args: ["(?i)[CС]езон(?:а|ы|ов)?[\\s:]*(\\d+(?:-\\d+)?).+?(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))[\\s:]*(\\d+(?:-\\d+)?)", "S$1E$2"]
         - name: re_replace
-          args: ["(?i)(\\d+(?:-\\d+)?)\\s*[CС]езоны?.+?(\\d+(?:-\\d+)?)(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))", "S$1E$2"]
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s*[CС]езон(?:а|ы|ов)?.+?(\\d+(?:-\\d+)?)(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))", "S$1E$2"]
         - name: re_replace
-          args: ["(?i)[CС]езоны?[\\s:]*(\\d+(?:-\\d+)?).+?(\\d+(?:-\\d+)?)(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))", "S$1E$2"]
+          args: ["(?i)[CС]езон(?:а|ы|ов)?[\\s:]*(\\d+(?:-\\d+)?).+?(\\d+(?:-\\d+)?)(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))", "S$1E$2"]
         - name: re_replace
-          args: ["(?i)[CС]езоны?[\\s:]*(\\d+(?:-\\d+)?)", "S$1"]
+          args: ["(?i)[CС]езон(?:а|ы|ов)?[\\s:]*(\\d+(?:-\\d+)?)", "S$1"]
         - name: re_replace
-          args: ["(?i)(\\d+(?:-\\d+)?)\\s+[CС]езоны?", "S$1"]
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s+[CС]езон(?:а|ы|ов)?", "S$1"]
+        - name: re_replace # эпизоды 1-89 из 91 / серии 1-8, 10-22 из 22
+          args: ["(?i)(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?)[\\s:]*((?:\\d+(?:-\\d+)?)(?:\\s*\\([^)]*\\))?(?:\\s*,\\s*\\d+(?:-\\d+)?(?:\\s*\\([^)]*\\))?)*)\\s*из\\s*([\\w?]+)", "E$1 of $2"]
+        - name: re_replace # 1-564 из ххх серий
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s*из\\s*([\\w?]+)\\s+серий", "E$1 of $2"]
+        - name: re_replace # 383 из ???
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s*из\\s*(\\?+)", "E$1 of $2"]
         - name: re_replace
-          args: ["(?i)(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))[\\s:]*(\\d+(?:-\\d+)?)\\s*из\\s*(\\w?)", "E$1 of $2"]
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s*из\\s*([\\w?]+)(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))", "E$1 of $2"]
         - name: re_replace
-          args: ["(?i)(\\d+(?:-\\d+)?)\\s*из\\s*(\\w?)(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))", "E$1 of $2"]
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s+(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)?|Выпуск(?:и|ов)?))\\s+из\\s*([\\w?]+)", "E$1 of $2"]
         - name: re_replace
-          args: ["(?i)(\\d+(?:-\\d+)?)\\s+(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))\\s+из\\s*(\\w?)", "E$1 of $2"]
+          args: ["(?i)(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)|Выпуск(?:и|ов)?))[\\s:]*(\\d+(?:-\\d+)?)", "E$1"]
         - name: re_replace
-          args: ["(?i)(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))[\\s:]*(\\d+(?:-\\d+)?)", "E$1"]
-        - name: re_replace
-          args: ["(?i)(\\d+(?:-\\d+)?)\\s+(?:\\s*(?:[CС]ери[ияй]|Эпизод|Выпуски?))", "E$1"]
+          args: ["(?i)(\\d+(?:-\\d+)?)\\s+(?:\\s*(?:[CС]ери[ияй]|Эпизод(?:ы|ов)|Выпуск(?:и|ов)?))", "E$1"]
         - name: re_replace
           args: ["(?i)\\bКураж-Бамбей\\b", "kurazh"]
         - name: re_replace
@@ -903,6 +926,9 @@ search:
           args: ["^[\\s&,\\.!\\?\\+\\-_\\|\\/':]+", ""]
         - name: re_replace
           args: ["^(.*?)(\\((?:(?:20|19)\\d{2}-?)+\\))(.*?)(.*?)\\((\\bS\\d{1,2}E\\d{1,3}(?:-\\d{1,3})?(?:\\s+of\\s+[?0-9]+)?)\\)(.*)", "$1 / $5 $2$4$6"]
+        - name: re_replace
+          args: ["\\s+", " "]
+        - name: trim
         - name: append
           args: "{{ if and (ne .Result.category_id \"913\") (.Config.addrussiantotitle) }} RUS{{ else }}{{ end }}"
     details:
@@ -928,9 +954,21 @@ search:
         img[src$="/silver.gif"]: 0.5
         img[src$="/bronze.gif"]: 0.75
         img[src$="/platinum.gif"]: 0
+        img[src$="/freeleech.gif"]: 0
         "*": 1
     uploadvolumefactor:
       text: 1
     description:
       selector: a[href^="viewtopic.php?t="] > b
+    author:
+      selector: a[href^="tracker.php?pid="]
+      optional: true
+      filters:
+        - name: trim
+    year:
+      selector: a[href^="viewtopic.php?t="] > b
+      optional: true
+      filters:
+        - name: regexp
+          args: "(?<![0-9x])((?:19|20)\\d{2})(?![0-9x])"
 # engine n/a
